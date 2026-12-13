@@ -46,6 +46,67 @@ struct BridgeRoundTripTests {
         }
     }
 
+    @Test("A status probe gets the welcome with the build stamp and isn't counted as a client")
+    func probeIsNotAClient() async throws {
+        try await withSocketFolder { socket in
+            let events = EventRecorder()
+            let server = BridgeServer(
+                registry: ToolRegistry(), socketURL: socket, observe: { events.record($0) }
+            )
+            try server.start()
+            defer { server.stop() }
+
+            guard case .answered(let welcome) = BridgeProbe.probe(socketURL: socket) else {
+                Issue.record("the probe got no welcome"); return
+            }
+            #expect(welcome.appVersion == MacBridge.version)
+            #expect(welcome.appBuild == BuildInfo.current)
+
+            // Give the server's connection thread time to finish with the probe.
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(events.count == 0, "a probe must not show up as a connection")
+
+            let nobody = socket.deletingLastPathComponent().appendingPathComponent("none.sock")
+            guard case .notRunning = BridgeProbe.probe(socketURL: nobody) else {
+                Issue.record("a missing socket should read as not running"); return
+            }
+        }
+    }
+
+    @Test("A probe from another protocol version gets the refusal, quietly")
+    func refusedProbeIsQuiet() async throws {
+        try await withSocketFolder { socket in
+            let events = EventRecorder()
+            let server = BridgeServer(
+                registry: ToolRegistry(), socketURL: socket, observe: { events.record($0) }
+            )
+            try server.start()
+            defer { server.stop() }
+
+            let fd = try rawConnection(to: socket)
+            defer { close(fd) }
+            var hello = BridgeHello(clientName: "macbridge status")
+            hello.protocolVersion = BridgeProtocol.version + 1
+            hello.probe = true
+            try SocketEndpoint.writeAll(fd, try BridgeCodec.line(hello))
+
+            var timeout = timeval(tv_sec: 5, tv_usec: 0)
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+            var framer = LineFramer()
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            var welcome: BridgeWelcome?
+            while welcome == nil, let chunk = try SocketEndpoint.read(fd, into: &buffer) {
+                if let line = try framer.append(chunk).first {
+                    welcome = try BridgeCodec.decode(BridgeWelcome.self, from: line)
+                }
+            }
+            #expect(welcome?.refusal != nil, "the refusal still reaches the probe")
+
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(events.count == 0, "a refused probe must not land in the activity log")
+        }
+    }
+
     /// A raw connection to `socket` that sends nothing, as a stuck or hostile peer would.
     private func rawConnection(to socket: URL) throws -> Int32 {
         let fd = try SocketEndpoint.makeSocket()
@@ -202,4 +263,12 @@ private final class Counter: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         count += 1
     }
+}
+
+/// Counts the server's events, from whichever thread reports them.
+private final class EventRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var events = 0
+    func record(_ event: BridgeServer.Event) { lock.lock(); events += 1; lock.unlock() }
+    var count: Int { lock.lock(); defer { lock.unlock() }; return events }
 }

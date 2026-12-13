@@ -146,7 +146,7 @@ final class AppModel: ObservableObject {
             }
             state = .listening(path: socketURL.path)
             BridgeLog.info(
-                "MacBridge \(MacBridge.version) (\(MacBridge.releaseDate)) started from \(Bundle.main.bundlePath)",
+                "MacBridge \(MacBridge.version) (\(BuildInfo.current.summary)) started from \(Bundle.main.bundlePath)",
                 category: .app
             )
         } catch {
@@ -307,7 +307,7 @@ final class AppModel: ObservableObject {
     /// Everything worth pasting into a bug report, in one block.
     func diagnosticsReport() -> String {
         var lines: [String] = []
-        lines.append("MacBridge \(MacBridge.version) (\(MacBridge.releaseDate))")
+        lines.append("MacBridge \(MacBridge.version), \(BuildInfo.current.isStamped ? BuildInfo.current.summary : "not stamped")")
         lines.append("bundle:     \(Bundle.main.bundlePath)")
         lines.append("binary:     \(shimPath)")
         lines.append("at login:   \(launchAtLogin)")

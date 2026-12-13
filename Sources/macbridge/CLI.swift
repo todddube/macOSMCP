@@ -58,7 +58,8 @@ func printUsage() {
           macbridge doctor             Report permissions, bridge status and tool inventory
           macbridge doctor --request   Same, but prompt for any access not yet decided
           macbridge tools [--schemas]  List the tools this server exposes
-          macbridge --version          Print the version
+          macbridge status [--wait S]  Is the running app this build? (waits up to S seconds)
+          macbridge --version          Print the version and build
           macbridge --help             Show this message
 
         CLIENT SETUP
@@ -80,7 +81,7 @@ func printUsage() {
 /// `macbridge doctor`: permissions, the bridge socket, client setup and tool
 /// counts. With `requestAccess`, prompts for any undecided grant.
 func runDoctor(requestAccess: Bool) async {
-    print("MacBridge \(MacBridge.version)")
+    print("MacBridge \(MacBridge.version)" + (BuildInfo.current.summary.isEmpty ? "" : " (\(BuildInfo.current.summary))"))
 
     print("\nPermissions")
     // A fresh store per domain: requesting access mutates the store's state, and
@@ -314,7 +315,7 @@ func makeBackend(arguments: [String]) async throws -> ToolBackend {
 /// tells the single binary to run the GUI instead.
 enum CLI {
 
-    static let subcommands: Set<String> = ["mcp", "doctor", "tools", "--help", "-h", "help", "--version", "version"]
+    static let subcommands: Set<String> = ["mcp", "doctor", "tools", "status", "--help", "-h", "help", "--version", "version"]
 
     /// True when this process was invoked as a command-line tool rather than
     /// double-clicked or launched by an MCP client's `open`.
@@ -350,8 +351,23 @@ enum CLI {
         case "--help", "-h", "help":
             printUsage()
 
+        case "status":
+            var wait = 0.0
+            if let flag = arguments.firstIndex(of: "--wait") {
+                guard arguments.indices.contains(flag + 1), let seconds = Double(arguments[flag + 1]), seconds >= 0 else {
+                    log("--wait needs a number of seconds, e.g. macbridge status --wait 20")
+                    exit(2)
+                }
+                wait = seconds
+            }
+            exit(await runStatus(waitSeconds: wait))
+
         case "--version", "version":
-            print("macbridge \(MacBridge.version) (\(MacBridge.releaseDate))")
+            // One date: when this copy was built; the release date only for a
+            // build outside make, which has no build date.
+            let build = BuildInfo.current
+            print("macbridge \(MacBridge.version), "
+                + (build.isStamped ? build.summary : "\(MacBridge.releaseDate) (not stamped)"))
 
         case nil:
             printUsage()

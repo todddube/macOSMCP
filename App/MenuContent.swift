@@ -101,11 +101,17 @@ struct MenuContent: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("MacBridge \(MacBridge.version)")
                     .font(.headline)
-                    .help("Released \(MacBridge.releaseDateText)")
                 Text(statusText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                // Which build is running, in plain sight: after an install, this is
+                // how to tell the new copy from an old one still in the menu bar.
+                Text(BuildInfo.current.displayLine)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
             }
             .accessibilityElement(children: .combine)
             Spacer()

@@ -6,7 +6,7 @@
 ![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey.svg)
 ![Swift](https://img.shields.io/badge/Swift-6-orange.svg)
 
-**v1.9.0** (2026-11-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
+**v0.9.5** (2026-12-13) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
 and write access to your **Calendar** and **Reminders**, through EventKit, entirely on your Mac.
 
 Swift package + Xcode app. No Python, no Node, and no network use except **Check for Updates…**,
@@ -174,7 +174,7 @@ MacBridge does nothing on its own — a client has to be told to run `macbridge 
 panel states where you are:
 
 ```
-  ● MacBridge 1.9.0                          22 tools
+  ● MacBridge 0.9.5                          22 tools
     Listening — 12 calls, 1 failed
 
   ✎ Read & write                                [ ●○ ]
@@ -389,7 +389,9 @@ and distribute, with no warranty. Every source file carries the copyright notice
 
 ## Version history
 
-**Unreleased** — See and switch what clients may do.
+**0.9.5** · 2026-12-13 — See and switch what clients may do; calendars, conflicts and build numbers.
+Renumbered: MacBridge now counts up to 1.0 from here. The 1.9.0 and 1.8.0 entries below were
+internal versions and were never published.
 The menu-bar icon now shows the access mode at a glance: an orange pencil badge while clients
 can make changes, a lock in Read-only. Read-only can be switched from a new row at the top of
 the panel and from the icon's right-click menu, not only from Settings, so the message a model
@@ -397,6 +399,15 @@ gets when it's refused ("turn off Read-only in the MacBridge menu-bar panel") is
 Turning on Read-only while a delete confirmation is up refuses that delete even if Allow is
 pressed afterwards. `calendar_find_available_times` no longer counts invitations you declined
 as busy time. VoiceOver reads the mode as part of the icon's label.
+
+Every build carries a **build number** (the git commit count, so it rises with every commit),
+**one date** (when it was built and installed) and its **commit**, shown the same way in the
+panel header, About and the right-click menu, e.g. *Build 23 · Dec 13, 2026 at 6:40 PM ·
+39f8520*, and in Copy Diagnostics and `macbridge --version`. `macbridge status` (and `make
+status`) says whether the running app is that exact build, and `make install` runs it, so an
+old copy left running can't pass for the new one. Every green push to main is tagged
+`v<version>-build.<n>` and published as a GitHub **pre-release** with the zipped app (ad-hoc
+signed, not notarized; the notarized DMG stays the real download).
 
 Four new calendar tools, 22 in all. `calendar_check_conflicts` says whether a proposed time clashes
 and with what. `calendar_create_calendar`, `calendar_update_calendar` and
@@ -406,7 +417,7 @@ finds what was completed in a date range (`completed_after`, `completed_before`)
 by priority, and looks up a single `reminder_id` directly with its alerts.
 `calendar_search_events` matches attendees and the organizer in `query` and pages with `offset`.
 
-**1.9.0** · 2026-11-25 — macOS 26/27 polish, safer confirmations, and richer tool metadata.
+**1.9.0** (internal, unpublished) · 2026-11-25 — macOS 26/27 polish, safer confirmations, and richer tool metadata.
 Requires macOS 14 or later. The delete confirmation now floats above whatever app you're in
 without taking the keyboard, has no default button (Escape cancels), counts down to its
 deadline, and closes by itself if the client that asked quits; while it waits, other tool calls keep working, and a second request queues behind it
@@ -435,7 +446,7 @@ Events and reminders can now be written with richer repeats (chosen weekdays, "2
 "last weekday of the month", days of the month), and events with several alerts and their own
 time zone.
 
-**1.8.0** — Open-source release, one-click setup, and safer edits.
+**1.8.0** (internal, unpublished) — Open-source release, one-click setup, and safer edits.
 Released under the MIT License, with a copyright notice in every source file. Added
 `THIRD_PARTY_NOTICES.md` with the full license text of every package compiled into the binary,
 and bundled it and `LICENSE` into the app. The About window now shows the license, credits for

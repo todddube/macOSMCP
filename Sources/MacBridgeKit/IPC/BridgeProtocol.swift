@@ -106,6 +106,9 @@ public struct BridgeHello: Codable, Sendable {
     /// Informational only: the app derives this itself from the peer's ancestors,
     /// because the peer of the socket is the shim and a self-reported path can't be trusted.
     public var clientExecutable: String?
+    /// Set by ``BridgeProbe``: answer with the welcome and close, without counting
+    /// the connection as a client. Nil (absent) from every real client.
+    public var probe: Bool?
 
     public init(
         clientName: String,
@@ -131,13 +134,20 @@ public struct BridgeWelcome: Codable, Sendable {
     public var bundlePath: String?
     /// Set when the app is refusing to serve this client, e.g. a protocol mismatch.
     public var refusal: String?
+    /// The app's build stamp, so `macbridge status` can tell an old copy still
+    /// running from the one just installed. Nil from an app older than the stamp.
+    public var appBuild: BuildInfo?
 
-    public init(appVersion: String, toolCount: Int, bundlePath: String? = nil, refusal: String? = nil) {
+    public init(
+        appVersion: String, toolCount: Int, bundlePath: String? = nil, refusal: String? = nil,
+        appBuild: BuildInfo? = nil
+    ) {
         self.protocolVersion = BridgeProtocol.version
         self.appVersion = appVersion
         self.toolCount = toolCount
         self.bundlePath = bundlePath
         self.refusal = refusal
+        self.appBuild = appBuild
     }
 }
 

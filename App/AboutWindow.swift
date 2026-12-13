@@ -76,6 +76,10 @@ struct AboutView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
+                Text(BuildInfo.current.displayLine)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
             }
 
             Text("""
@@ -145,14 +149,11 @@ struct AboutView: View {
         .font(.callout)
     }
 
-    /// Marketing version, plus the build number when it says something extra, and
-    /// the release date. Shared with the right-click menu so both always show the same thing.
+    /// "Version 0.9.5". The build number and its one date go on the line under it
+    /// (``BuildInfo/displayLine``), so no screen shows two different dates. Shared
+    /// with the right-click menu and the splash screen so all show the same thing.
     static var versionText: String {
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-        guard let build, !build.isEmpty, build != MacBridge.version else {
-            return "Version \(MacBridge.versionWithDate)"
-        }
-        return "Version \(MacBridge.version) (\(build)) · \(MacBridge.releaseDateText)"
+        "Version \(MacBridge.version)"
     }
 
     /// The open-source components MacBridge is built on, each linked to its source,

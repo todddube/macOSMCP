@@ -75,6 +75,7 @@ make help       # every target, and which Xcode was found
 make build      # SwiftPM: MacBridgeKit + the macbridge CLI
 make test       # unit tests; no permissions, no user data
 make verify     # the live tests too: real writes on a scratch list and calendar, deleted afterwards
+make status     # is the running app the build installed in /Applications? (number, date, commit)
 make app        # build MacBridge.app (Release; CONFIG=Debug for a debug build)
 make install    # build, install to /Applications, launch
 make run        # launch the installed app
@@ -88,6 +89,19 @@ make release    # signed, notarized, stapled DMG (needs a Developer ID)
 make publish    # upload that DMG as a draft GitHub release (needs gh)
 make clean      # remove the build directories
 ```
+
+## Build numbers, tags and pre-releases
+
+`make app` stamps each build with a number (`git rev-list --count HEAD`), the UTC build time and
+the short commit (`-dirty` when built with uncommitted files); see `Sources/MacBridgeKit/Support/BuildInfo.swift`.
+The app shows them as one line, and `macbridge status` compares the running app with the
+installed copy. Builds from Xcode's Run button aren't stamped and say so.
+
+CI (`.github/workflows/ci.yml`) stamps its builds the same way. After the tests and the app build
+pass on a push to `main`, the **publish** job tags the commit `v<version>-build.<n>` and creates a
+GitHub pre-release with `MacBridge-<version>-build.<n>.zip` and its SHA-256. These are ad-hoc
+signed test builds; `make release` and `make publish` still produce the notarized `v<version>`
+release, which is the one marked Latest.
 
 ## Tests
 

@@ -92,3 +92,44 @@ struct VersionTests {
         #expect(packagePin == projectPin)
     }
 }
+
+@Suite("Build stamp")
+struct BuildInfoTests {
+
+    @Test("A make-stamped Info.plist reads back as number, date and commit")
+    func stamped() {
+        let info = BuildInfo(infoDictionary: [
+            "CFBundleVersion": "22", "MBBuildDate": "2026-12-13T19:05:00Z", "MBGitCommit": "39f8520",
+        ])
+        #expect(info.isStamped)
+        #expect(info.numberText == "Build 22")
+        #expect(info.builtAt != nil)
+        #expect(info.summary == "build 22, 2026-12-13T19:05:00Z, 39f8520")
+        #expect(info.displayLine.hasPrefix("Build 22 · ") && info.displayLine.hasSuffix(" · 39f8520"))
+        #expect(!info.displayLine.contains("Built") && !info.displayLine.contains("Released"))
+    }
+
+    @Test("Empty substitutions from a build outside make read as unstamped")
+    func unstamped() {
+        let info = BuildInfo(infoDictionary: ["CFBundleVersion": "10", "MBBuildDate": "", "MBGitCommit": " "])
+        #expect(!info.isStamped)
+        #expect(info.date == nil && info.commit == nil)
+        #expect(info.summary == "build 10")
+        #expect(info.displayLine == "Build 10 · \(MacBridge.releaseDateText) (not stamped)")
+    }
+
+    @Test("A bare binary whose build number is the version shows no separate build")
+    func versionAsBuild() {
+        #expect(BuildInfo(number: MacBridge.version, date: nil, commit: nil).numberText == nil)
+    }
+
+    @Test("The stamp survives the bridge handshake, and an older app without one still decodes")
+    func handshake() throws {
+        let stamp = BuildInfo(number: "22", date: "2026-12-13T19:05:00Z", commit: "abc1234-dirty")
+        let data = try JSONEncoder().encode(BridgeWelcome(appVersion: "0.9.5", toolCount: 22, appBuild: stamp))
+        #expect(try JSONDecoder().decode(BridgeWelcome.self, from: data).appBuild == stamp)
+
+        let old = Data(#"{"protocolVersion":1,"appVersion":"0.9.5","toolCount":18}"#.utf8)
+        #expect(try JSONDecoder().decode(BridgeWelcome.self, from: old).appBuild == nil)
+    }
+}

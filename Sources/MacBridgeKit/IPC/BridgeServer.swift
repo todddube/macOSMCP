@@ -383,13 +383,25 @@ public final class BridgeServer: @unchecked Sendable {
             appVersion: MacBridge.version,
             toolCount: ToolRegistry.definitions().count,
             bundlePath: BridgeProtocol.owningBundlePath(),
-            refusal: refusal
+            refusal: refusal,
+            appBuild: BuildInfo.current
         )
         try SocketEndpoint.writeAll(fd, try BridgeCodec.line(welcome))
 
         if let refusal {
+            // A status probe gets the refusal in its welcome and goes quietly; it
+            // retries, and each try must not land in the activity log.
+            if hello.probe == true {
+                BridgeLog.info("answered a status probe with a refusal: \(refusal)", category: .bridge)
+                throw PeerHungUp()
+            }
             BridgeLog.warning("refused \(hello.clientName): \(refusal)", category: .bridge)
             throw SocketEndpoint.SocketError.closed
+        }
+        // `macbridge status` only wants the welcome: no client entry, no pulse,
+        // no activity line. Closed quietly, like a hangup.
+        if hello.probe == true {
+            throw PeerHungUp()
         }
 
         BridgeLog.info(

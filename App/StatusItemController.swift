@@ -81,6 +81,9 @@ final class StatusItemController: NSObject {
         menu.autoenablesItems = false
 
         menu.addItem(.sectionHeader(title: "MacBridge — \(AboutView.versionText)"))
+        let built = NSMenuItem(title: BuildInfo.current.displayLine, action: nil, keyEquivalent: "")
+        built.isEnabled = false
+        menu.addItem(built)
 
         let installed = model.clientHealth.filter { $0.health.level != .absent }
         for entry in installed {

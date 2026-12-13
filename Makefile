@@ -22,11 +22,21 @@ XCODE_DEV := $(firstword $(wildcard /Applications/Xcode.app/Contents/Developer \
 XCSWIFT    = $(XCODE_DEV)/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift
 XCBUILD    = $(XCODE_DEV)/usr/bin/xcodebuild
 
+# The build stamp (see BuildInfo.swift). Evaluated once per make run. The number
+# is the commit count, so it rises with every commit; -dirty marks a build with
+# uncommitted or untracked files (ignoring the scheme file Xcode rewrites on its own).
+BUILD_NUMBER := $(shell git rev-list --count HEAD 2>/dev/null || echo 0)
+BUILD_DATE   := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+GIT_COMMIT   := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)$(shell \
+                  test -z "$$(git status --porcelain -- . ':!MacBridge.xcodeproj/xcshareddata' 2>/dev/null)" \
+                  || echo -dirty)
+STAMP        = CURRENT_PROJECT_VERSION=$(BUILD_NUMBER) MB_BUILD_DATE=$(BUILD_DATE) MB_GIT_COMMIT=$(GIT_COMMIT)
+
 CLI     = $(SCRATCH)/debug/macbridge
 APP     = $(DERIVED)/Build/Products/$(CONFIG)/MacBridge.app
 APP_CLI = $(APP)/Contents/MacOS/macbridge
 
-.PHONY: help build test icons signing project app install run stop doctor tools verify release publish clean
+.PHONY: help build test icons signing project app install status run stop doctor tools verify release publish clean
 
 help:
 	@echo "MacBridge targets:"
@@ -37,6 +47,7 @@ help:
 	@echo "  make signing   Detect a signing identity and write Config/Signing.local.xcconfig"
 	@echo "  make app       Build MacBridge.app ($(CONFIG))"
 	@echo "  make install   Build and install to /Applications, then launch"
+	@echo "  make status    Is the running app the installed build? (number, date, commit)"
 	@echo "  make run       Launch the installed app"
 	@echo "  make stop      Quit the running app"
 	@echo "  make doctor    Permissions, bridge status and tool inventory"
@@ -125,7 +136,8 @@ app: signing
 		fi; \
 	fi
 	DEVELOPER_DIR=$(XCODE_DEV) $(XCBUILD) -project MacBridge.xcodeproj -scheme MacBridge \
-		-configuration $(CONFIG) -derivedDataPath $(DERIVED) build
+		-configuration $(CONFIG) -derivedDataPath $(DERIVED) $(STAMP) build
+	@echo "Built MacBridge build $(BUILD_NUMBER), $(BUILD_DATE), $(GIT_COMMIT)"
 
 # TCC ties a grant to the app's identity and location, so the app has to live at a
 # stable path to keep its Calendar and Reminders permissions across rebuilds.
@@ -138,6 +150,11 @@ install: stop app
 		|| echo "  signed with a stable identity: permission grants persist"
 	open /Applications/MacBridge.app
 	@echo "Installed. Grant Calendar and Reminders access from the menu-bar panel."
+	@/Applications/MacBridge.app/Contents/MacOS/macbridge status --wait 20
+
+# Is the app running from /Applications the build installed there?
+status:
+	@/Applications/MacBridge.app/Contents/MacOS/macbridge status
 
 run:
 	open /Applications/MacBridge.app
@@ -230,8 +247,11 @@ publish:
 	@test "$$(cat $(DIST)/commit 2>/dev/null)" = "$$(git rev-parse HEAD)" || { \
 		echo "The DMG was built from a different commit. Run 'make release' again."; exit 1; }
 	git push origin HEAD
+	@# Notes start at the previous real release, not the newest CI pre-release
+	@# (v<version>-build.<n>), or they would cover a single commit.
+	prev=$$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-build.*' HEAD^ 2>/dev/null || true); \
 	gh release create "v$(VERSION)" "$(DMG)" "$(DMG).sha256" --draft --target "$$(git rev-parse HEAD)" \
-		--title "MacBridge $(VERSION)" --generate-notes
+		--title "MacBridge $(VERSION)" --generate-notes $${prev:+--notes-start-tag "$$prev"}
 	@echo "Draft created. Review and publish it at: $$(gh repo view --json url -q .url)/releases"
 
 clean:

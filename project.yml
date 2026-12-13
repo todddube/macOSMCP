@@ -44,7 +44,9 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.9.0"
+    MARKETING_VERSION: "0.9.5"
+    # The fallback for builds outside `make`: `make app` overrides it with the git
+    # commit count, so the build number rises with every commit.
     CURRENT_PROJECT_VERSION: "10"
     ENABLE_HARDENED_RUNTIME: YES
     DEAD_CODE_STRIPPING: YES
@@ -100,6 +102,10 @@ targets:
         CFBundleIconName: AppIcon
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Stamped by `make app` (build time in UTC, short commit with -dirty for
+        # uncommitted changes); empty from Xcode's Run button. Read by BuildInfo.
+        MBBuildDate: $(MB_BUILD_DATE)
+        MBGitCommit: $(MB_GIT_COMMIT)
         # The binary is `macbridge`, lowercase, so the path clients are pointed at
         # reads naturally and matches the CLI's name.
         CFBundleExecutable: macbridge

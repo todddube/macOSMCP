@@ -5,8 +5,10 @@ or move them into the README's version history as they ship.
 
 ## Where things stand
 
-**1.9.0 is ready to publish.** There are no git tags or GitHub releases yet;
-1.9.0 will be the first. The repo is public. CI is green on
+**Renumbered to 0.9.5 (2026-12-13).** 1.9.0 and 1.8.0 were internal and never
+published; MacBridge now counts up to 1.0. Every green push to main is tagged
+`v0.9.5-build.<n>` and published as a GitHub pre-release; the notarized `v0.9.5`
+release from `make release` / `make publish` will be the first non-pre-release. The repo is public. CI is green on
 `main`, with 316 tests.
 
 Done since the 1.9.0 build (2026-11-20). All of it is already in the README's 1.9.0
@@ -73,7 +75,7 @@ The automated tests and builds pass, but none of these has been seen on screen y
 - [ ] **App icon.** Looks right in Finder › Applications, the Dock (while Settings is
       open) and About, in light, dark, tinted and clear appearances.
 - [ ] **About and version.** About shows the final version, build and date;
-      `macbridge --version` prints `macbridge 1.9.0 (<date>)`.
+      `macbridge --version` prints `macbridge 0.9.5, build <n>, <build time>, <commit>`.
 
 ### Delete confirmation
 

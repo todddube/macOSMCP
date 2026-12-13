@@ -20,6 +20,7 @@
 		4088468768CAA45BF1BA50AD /* LineFramerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC3BFF5D91ADFE1549A85D2A /* LineFramerTests.swift */; };
 		491A4053BD6C1107FB9A0CBC /* EventWriteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA7ADA9A18BC9D2EA28DFB4 /* EventWriteTests.swift */; };
 		4AB8B7E42C5187CA855E9D30 /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = 500A2590E04999D01B05D6A7 /* THIRD_PARTY_NOTICES.md */; };
+		4D7FE4BB8C893C488223BCC1 /* RoadmapToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03D0FDE8758F03DD0C707EB2 /* RoadmapToolsTests.swift */; };
 		55C2153F50D42FE7BD6F4228 /* UpdateCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3696447F8DC93F896B873662 /* UpdateCheckTests.swift */; };
 		57BD6C71BE24EF3B8A8B867E /* ToolMetadataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAF754C33E84BD106E0D42B1 /* ToolMetadataTests.swift */; };
 		667C0CB8781647A636806DA1 /* Backend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 897763EBA436F41B77C20203 /* Backend.swift */; };
@@ -35,6 +36,7 @@
 		81C4C8B636A82C759A0FD78E /* MacBridgeKit in Frameworks */ = {isa = PBXBuildFile; productRef = D61556B02A12D8F0FF4BDAD1 /* MacBridgeKit */; };
 		854D4C391E853EF24E95AF4A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14786F9F7882E3A66D549509 /* SettingsView.swift */; };
 		895DB24196A50C2568D3E5B3 /* BridgeClientGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57EAC50A640CA3FE8FBCCA20 /* BridgeClientGuardTests.swift */; };
+		8E0A0E0CF46622CEE28098CA /* Status.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6532DB70110D55692D58A17E /* Status.swift */; };
 		92D13C419D87FE51787D144A /* ClientHealthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C18A5CBFD9EF7E29A105FC34 /* ClientHealthTests.swift */; };
 		9587E97CCC8A5482E5B2D42C /* ClientSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E4E6FD2BB43463B7AECAC2E /* ClientSetupTests.swift */; };
 		974F7EEB38AF03C0EB3F7555 /* TimeoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9550292E094EA20FE6604FB0 /* TimeoutTests.swift */; };
@@ -58,6 +60,7 @@
 
 /* Begin PBXFileReference section */
 		0319B384DAA51CCDF0C566C4 /* MacBridge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacBridge.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		03D0FDE8758F03DD0C707EB2 /* RoadmapToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoadmapToolsTests.swift; sourceTree = "<group>"; };
 		0811CE0BDD2E1D9BF7B62130 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		14786F9F7882E3A66D549509 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		19154988827E1D08A5FF959F /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
@@ -71,6 +74,7 @@
 		54509C7F2ADB53F3683EC52E /* ArgumentsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArgumentsTests.swift; sourceTree = "<group>"; };
 		57EAC50A640CA3FE8FBCCA20 /* BridgeClientGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeClientGuardTests.swift; sourceTree = "<group>"; };
 		61802A8D6E05E53F16AD504F /* PromptCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptCatalogTests.swift; sourceTree = "<group>"; };
+		6532DB70110D55692D58A17E /* Status.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Status.swift; sourceTree = "<group>"; };
 		7AB6CF91EE247BC0B7D25AAE /* macOSMCP */ = {isa = PBXFileReference; lastKnownFileType = folder; name = macOSMCP; path = .; sourceTree = SOURCE_ROOT; };
 		7CD00BC1C09C85AE27AF30B4 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		897763EBA436F41B77C20203 /* Backend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Backend.swift; sourceTree = "<group>"; };
@@ -196,6 +200,7 @@
 				D4403DF4FC15AA1685F34826 /* RecurrenceTests.swift */,
 				BF78B0A95BD85459B884C65F /* ResourceCatalogTests.swift */,
 				B3C107A90F23A0B4D5FB4194 /* ReviewFixesTests.swift */,
+				03D0FDE8758F03DD0C707EB2 /* RoadmapToolsTests.swift */,
 				9550292E094EA20FE6604FB0 /* TimeoutTests.swift */,
 				E280CB79D30268261DBDE8F2 /* ToolInventoryTests.swift */,
 				BAF754C33E84BD106E0D42B1 /* ToolMetadataTests.swift */,
@@ -210,6 +215,7 @@
 			children = (
 				897763EBA436F41B77C20203 /* Backend.swift */,
 				C5D12608BF14E215CC7F7798 /* CLI.swift */,
+				6532DB70110D55692D58A17E /* Status.swift */,
 			);
 			path = macbridge;
 			sourceTree = "<group>";
@@ -370,6 +376,7 @@
 				E419AB2583D7E51292D26BB2 /* RecurrenceTests.swift in Sources */,
 				73BD7C35E566EF78D9913649 /* ResourceCatalogTests.swift in Sources */,
 				F13BB675F5B4AA08FF048467 /* ReviewFixesTests.swift in Sources */,
+				4D7FE4BB8C893C488223BCC1 /* RoadmapToolsTests.swift in Sources */,
 				974F7EEB38AF03C0EB3F7555 /* TimeoutTests.swift in Sources */,
 				6DA7E1ACA4220CB7A0863A3D /* ToolInventoryTests.swift in Sources */,
 				57BD6C71BE24EF3B8A8B867E /* ToolMetadataTests.swift in Sources */,
@@ -395,6 +402,7 @@
 				688298292770B378385050F1 /* MenuContent.swift in Sources */,
 				854D4C391E853EF24E95AF4A /* SettingsView.swift in Sources */,
 				79B31D493E7634B6CEEA2EB7 /* SplashScreen.swift in Sources */,
+				8E0A0E0CF46622CEE28098CA /* Status.swift in Sources */,
 				F31F903FB80FF98096FF5AB8 /* StatusItemController.swift in Sources */,
 				CE42F4ABF58C43F13664D72F /* UpdatePrompt.swift in Sources */,
 				09599BD39ECBF3995BC7776F /* main.swift in Sources */,
@@ -460,7 +468,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.9.0;
+				MARKETING_VERSION = 0.9.5;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -577,7 +585,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.9.0;
+				MARKETING_VERSION = 0.9.5;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
