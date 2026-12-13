@@ -175,6 +175,12 @@ final class AppModel: ObservableObject {
             // leaving the main actor free for everything else.
             switch await ConfirmationPrompt.ask(client: client, tool: tool, target: target, deadline: deadline) {
             case .approved:
+                // Read-only may have been switched on while the prompt was up (it's
+                // one click in the panel or the right-click menu); it wins.
+                if case .refuse(let message) = policy.decision(for: tool, arguments: arguments) {
+                    BridgeLog.info("\(tool) refused after approval — read-only turned on", category: .tools)
+                    return message
+                }
                 BridgeLog.info("\(tool) approved by the user", category: .tools)
                 return nil
             case .declined:

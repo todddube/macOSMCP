@@ -89,8 +89,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 ///
 /// Custom artwork rather than an SF Symbol: no stock symbol says "bridge", and the
 /// glyph should match the app icon. It is drawn by `BridgeRenderer`, in the menu
-/// bar's own text colour, with a coloured dot per client; only with no clients
-/// installed is it a template image the system tints like any other icon.
+/// bar's own text colour, with a coloured dot per client and a corner badge for
+/// the access policy (orange pencil: clients may write; lock: Read-only). Only a
+/// Read-only installation with no clients is a template image the system tints.
 /// While calls are in flight the frames animate cars crossing the span; once the
 /// bridge is quiet the clock stops and nothing redraws.
 struct MenuBarLabel: View {
@@ -110,13 +111,15 @@ struct MenuBarLabel: View {
 
     var body: some View {
         let health = model.clientHealth
-        let image = traffic.menuBarImage(alert: isAlert, dots: health.map(\.health.level))
+        let access = BridgeRenderer.AccessBadge(readOnly: model.policy.readOnly)
+        let image = traffic.menuBarImage(alert: isAlert, dots: health.map(\.health.level), access: access)
         // Labelled here because an NSImage-backed Image has no name for VoiceOver
         // to read, and MenuBarExtra(content:label:) has no title of its own.
         Image(nsImage: image)
             .renderingMode(image.isTemplate ? .template : .original)
             .id(colorScheme)
-            .accessibilityLabel(isAlert ? "MacBridge, needs attention" : "MacBridge")
+            .accessibilityLabel((isAlert ? "MacBridge, needs attention" : "MacBridge")
+                + (access == .readOnly ? ", read-only" : ", changes allowed"))
             .accessibilityValue(health.filter { $0.health.level != .absent }
                 .map { "\($0.client.name): \($0.health.reason)" }.joined(separator: ". "))
     }

@@ -91,6 +91,18 @@ final class StatusItemController: NSObject {
         }
         if !installed.isEmpty { menu.addItem(.separator()) }
 
+        // The same switch as Settings › Safety, so the badge on the icon can be
+        // flipped from where it's seen.
+        let readOnly = item("Read-only", #selector(toggleReadOnly))
+        readOnly.state = model.policy.readOnly ? .on : .off
+        readOnly.image = NSImage(systemSymbolName: model.policy.readOnly ? "lock.fill" : "pencil",
+                                 accessibilityDescription: nil)
+        readOnly.toolTip = model.policy.readOnly
+            ? "Clients can read your calendars and reminders but not change them."
+            : "Clients can add, change and complete items. Choose to make them read-only."
+        menu.addItem(readOnly)
+        menu.addItem(.separator())
+
         menu.addItem(item("About MacBridge", #selector(showAbout)))
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
         menu.addItem(item("Check for Updates…", #selector(checkForUpdates)))
@@ -112,6 +124,7 @@ final class StatusItemController: NSObject {
         return item
     }
 
+    @objc private func toggleReadOnly() { model.policy.readOnly.toggle() }
     @objc private func showAbout() { AboutWindow.show() }
     @objc private func openSettings() { settings.open() }
     @objc private func checkForUpdates() { UpdatePrompt.checkNow() }

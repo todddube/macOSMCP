@@ -10,7 +10,8 @@
 import Foundation
 import MCP
 
-/// What connected clients may do, as the user set it in the menu-bar panel.
+/// What connected clients may do, as the user set it in Settings › Safety (Read-only
+/// is also switchable from the menu-bar panel and the icon's right-click menu).
 ///
 /// Decides each call before it runs: allow it, refuse it with a message the model
 /// can relay, or hold it for the user to confirm. The app shows the confirmation;
@@ -100,7 +101,7 @@ public struct AccessPolicy: Equatable, Sendable {
         """
         \(tool) needs the user's confirmation, which `macbridge mcp --direct` has no way to \
         show, so nothing was changed. Run MacBridge through the app (`macbridge mcp`), or \
-        turn off Ask before deleting in the MacBridge menu-bar panel.
+        turn off Ask before deleting in MacBridge's Settings › Safety.
         """
     }
 

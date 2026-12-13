@@ -41,6 +41,9 @@ iCloud, Google, Exchange or other accounts set up in Calendar shows up too).
   prompts, and can be revoked in System Settings › Privacy & Security.
 - **Ask before deleting** (on by default) shows a prompt you must approve before any event,
   reminder or list is deleted. **Read-only** blocks every change.
+- **You can always see which mode it's in.** The menu-bar icon carries a corner badge: an orange
+  ✎ pencil while clients may make changes, a 🔒 lock in Read-only. Switch it from the panel,
+  the icon's right-click menu, or Settings › Safety.
 - Only your user account can reach the bridge, and the app checks which program is calling
   rather than trusting what the client says about itself.
 - Signed with a Developer ID and notarized by Apple. MIT-licensed; every line is here to read.
@@ -66,7 +69,8 @@ to guess. Times are in the Mac's local time zone, unless an event is given a `ti
 name such as `America/New_York`): its times without an offset are then wall-clock times there.
 
 `calendar_find_available_times` exists so a model proposing a meeting slot does not have to read
-events and reason about the gaps itself. Events marked *free* and cancelled events do not block;
+events and reason about the gaps itself. Events marked *free*, cancelled events and invitations
+you declined do not block;
 all-day events block their whole span. Birthdays, and all-day events on subscribed calendars such
 as public holidays, don't block unless `include_subscribed` is set or `calendars` names them; timed
 events on subscribed calendars still do. The result says what was left out.
@@ -151,6 +155,9 @@ panel states where you are:
   ● MacBridge 1.9.0                          18 tools
     Listening — 12 calls, 1 failed
 
+  ✎ Read & write                                [ ●○ ]
+    Clients can add, change and complete items.
+
   PERMISSIONS
     ✓ Calendars   granted
     ! Reminders   not yet requested          [Grant…]
@@ -196,9 +203,13 @@ already correct isn't touched. For Claude Code it runs
 `claude mcp add --scope user`. **Manual setup** still copies the command or the JSON, for anyone
 who would rather make the change themselves.
 
-**Safety** (in Settings) controls what every connected client may do. **Read-only** refuses all changes, and
-**Ask before deleting** (on by default) shows an alert before any event, reminder or list is
-deleted, and before a repeating event's repeat is changed, which removes the occurrences that no
+**Safety** controls what every connected client may do. **Read-only** refuses all changes; it
+has a switch in the panel and in the menu-bar icon's right-click menu as well as in Settings, and
+the icon's corner badge (✎ pencil or 🔒 lock) shows which mode is on. Turning on Read-only while a delete is waiting for you refuses it
+even if you then press Allow.
+
+**Ask before deleting** (on by default, in Settings › Safety) shows an alert before any event,
+reminder or list is deleted, and before a repeating event's repeat is changed, which removes the occurrences that no
 longer fit. Nobody answering within a minute counts as Don't Allow.
 
 ## Logs and diagnostics
@@ -355,6 +366,15 @@ Copyright © 2026 Todd Dube. Released under the [MIT License](LICENSE): free to 
 and distribute, with no warranty. Every source file carries the copyright notice in its header.
 
 ## Version history
+
+**Unreleased** — See and switch what clients may do.
+The menu-bar icon now shows the access mode at a glance: an orange pencil badge while clients
+can make changes, a lock in Read-only. Read-only can be switched from a new row at the top of
+the panel and from the icon's right-click menu, not only from Settings, so the message a model
+gets when it's refused ("turn off Read-only in the MacBridge menu-bar panel") is now true.
+Turning on Read-only while a delete confirmation is up refuses that delete even if Allow is
+pressed afterwards. `calendar_find_available_times` no longer counts invitations you declined
+as busy time. VoiceOver reads the mode as part of the icon's label.
 
 **1.9.0** · 2026-11-25 — macOS 26/27 polish, safer confirmations, and richer tool metadata.
 Requires macOS 14 or later. The delete confirmation now floats above whatever app you're in

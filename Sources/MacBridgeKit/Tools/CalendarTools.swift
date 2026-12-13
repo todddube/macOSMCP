@@ -226,7 +226,7 @@ enum CalendarTools {
                 description: """
                     Find free gaps of at least duration_minutes within working hours, across the given \
                     calendars. Use this before proposing a meeting time instead of reading events and \
-                    reasoning about gaps. Events marked "free" and cancelled events do not block; \
+                    reasoning about gaps. Events marked "free", cancelled events and invitations the user declined do not block; \
                     all-day events block their whole span. Birthdays, and all-day events on subscribed \
                     calendars such as public holidays, don't block unless include_subscribed is true or \
                     calendars names them.

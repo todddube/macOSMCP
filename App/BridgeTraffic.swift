@@ -235,16 +235,20 @@ final class BridgeTraffic: ObservableObject {
     ///   green, one that needs a look yellow, and one that can't serve calls red; a template would draw
     ///   them all in the bar's one colour. The template is left for an installation
     ///   with no clients at all.
-    func menuBarImage(alert: Bool, dots: [ClientHealth.Level]) -> NSImage {
+    /// - Parameter access: Whether clients may change data, shown as a corner badge:
+    ///   an orange pencil while writes are allowed, a lock in Read-only. The pencil
+    ///   needs colour, so only a Read-only installation with no clients is a template.
+    func menuBarImage(alert: Bool, dots: [ClientHealth.Level], access: BridgeRenderer.AccessBadge) -> NSImage {
         // Real calls only: ambient cars are for the panel, see `menuBarIsMoving`.
         var snapshot = snapshot
         snapshot.packets.removeAll(where: \.ambient)
-        let needsColour = alert || isActive || dots.contains { $0 != .absent }
+        let needsColour = alert || isActive || dots.contains { $0 != .absent } || access == .readWrite
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
             guard let cg = NSGraphicsContext.current?.cgContext else { return false }
             BridgeRenderer.draw(
                 cg, in: rect, snapshot: snapshot,
-                palette: needsColour ? .menuBar : .menuBarTemplate, alert: alert, dots: dots
+                palette: needsColour ? .menuBar : .menuBarTemplate, alert: alert, dots: dots,
+                access: access
             )
             return true
         }
@@ -310,6 +314,16 @@ struct BridgeGlyph {
 /// for an 18pt icon on a translucent bar, the panel's for its wider strip.
 enum BridgeRenderer {
 
+    /// What the menu-bar icon's corner badge says about ``AccessPolicy/readOnly``.
+    enum AccessBadge: Equatable, Sendable {
+        /// Clients may add, change and delete: an orange pencil, the write cars' colour.
+        case readWrite
+        /// Read-only: a lock in the structure colour.
+        case readOnly
+
+        init(readOnly: Bool) { self = readOnly ? .readOnly : .readWrite }
+    }
+
     /// The colours and options for one destination.
     struct Palette {
         /// The bridge itself: towers, cables and the deck the cars drive along.
@@ -335,7 +349,7 @@ enum BridgeRenderer {
         /// The menu bar: the whole bridge in the menu bar's text colour, so it reads
         /// white on a dark bar and black on a light one, with the cars, client dots
         /// and alert badge in colour. Must be read while the status button's
-        /// appearance is current, as `menuBarImage(alert:dots:)` does by reading it
+        /// appearance is current, as `menuBarImage(alert:dots:access:)` does by reading it
         /// inside its drawing handler, or it resolves for the wrong bar.
         static var menuBar: Palette {
             Palette(
@@ -396,7 +410,7 @@ enum BridgeRenderer {
     /// Draw the glyph, its traffic and any pulse for one frame into `cg`.
     static func draw(
         _ cg: CGContext, in rect: CGRect, snapshot: BridgeTraffic.Snapshot,
-        palette: Palette, alert: Bool, dots: [ClientHealth.Level] = []
+        palette: Palette, alert: Bool, dots: [ClientHealth.Level] = [], access: AccessBadge? = nil
     ) {
         let glyph = BridgeGlyph(in: rect)
         cg.saveGState()
@@ -408,6 +422,63 @@ enum BridgeRenderer {
             drawCar(cg, glyph: glyph, packet: packet, snapshot: snapshot, palette: palette)
         }
         drawDots(cg, in: rect, levels: dots, palette: palette)
+        if let access {
+            drawAccessBadge(cg, in: rect, access: access, palette: palette)
+        }
+    }
+
+    // MARK: Access badge
+
+    /// The badge in the top-right corner, over a cleared disc so the tower and cable
+    /// behind it don't run through the symbol. Sized from the rect, so it scales with
+    /// the icon; tuned for 18pt, where it sits over the right cable's top.
+    private static func drawAccessBadge(
+        _ cg: CGContext, in rect: CGRect, access: AccessBadge, palette: Palette
+    ) {
+        let s = min(rect.width, rect.height)
+        let r = s * 0.19
+        let c = CGPoint(x: rect.maxX - r, y: rect.maxY - r)
+
+        cg.saveGState()
+        defer { cg.restoreGState() }
+        cg.setBlendMode(.clear)
+        cg.fillEllipse(in: CGRect(x: c.x - r - s * 0.03, y: c.y - r - s * 0.03,
+                                  width: (r + s * 0.03) * 2, height: (r + s * 0.03) * 2))
+        cg.setBlendMode(.normal)
+
+        switch access {
+        case .readOnly:
+            // Body: a rounded rectangle in the lower part of the disc.
+            let bodyW = r * 1.5, bodyH = r * 1.1
+            let body = CGRect(x: c.x - bodyW / 2, y: c.y - r * 0.95, width: bodyW, height: bodyH)
+            cg.setFillColor(palette.structure)
+            cg.addPath(CGPath(roundedRect: body, cornerWidth: r * 0.18, cornerHeight: r * 0.18, transform: nil))
+            cg.fillPath()
+            // Shackle: an arch from the body's top.
+            let shackleR = bodyW * 0.3
+            cg.setStrokeColor(palette.structure)
+            cg.setLineWidth(r * 0.32)
+            cg.setLineCap(.butt)
+            cg.move(to: CGPoint(x: c.x - shackleR, y: body.maxY))
+            cg.addLine(to: CGPoint(x: c.x - shackleR, y: body.maxY + r * 0.3))
+            cg.addArc(center: CGPoint(x: c.x, y: body.maxY + r * 0.3), radius: shackleR,
+                      startAngle: .pi, endAngle: 0, clockwise: true)
+            cg.addLine(to: CGPoint(x: c.x + shackleR, y: body.maxY))
+            cg.strokePath()
+
+        case .readWrite:
+            // A pencil leaning right, tip at the bottom left: shaft, then point.
+            cg.translateBy(x: c.x, y: c.y)
+            cg.rotate(by: -.pi / 4)
+            let w = r * 0.62, shaft = r * 1.25, tip = r * 0.6
+            cg.setFillColor(palette.write)
+            cg.fill(CGRect(x: -w / 2, y: -shaft / 2 + tip / 2, width: w, height: shaft))
+            cg.move(to: CGPoint(x: -w / 2, y: -shaft / 2 + tip / 2 - r * 0.08))
+            cg.addLine(to: CGPoint(x: w / 2, y: -shaft / 2 + tip / 2 - r * 0.08))
+            cg.addLine(to: CGPoint(x: 0, y: -shaft / 2 - tip / 2 - r * 0.08))
+            cg.closePath()
+            cg.fillPath()
+        }
     }
 
     // MARK: Client dots
@@ -417,7 +488,7 @@ enum BridgeRenderer {
 
     /// One dot per client, centred along the bottom edge below the deck. Green is
     /// connected or on standby, yellow needs a look, red can't serve calls; a client
-    /// that isn't installed gets none. `menuBarImage(alert:dots:)` only uses the
+    /// that isn't installed gets none. `menuBarImage(alert:dots:access:)` only uses the
     /// template when there are no dots; if one ever gets here, only connected
     /// clients show, in the structure colour.
     private static func drawDots(

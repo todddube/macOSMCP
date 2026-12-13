@@ -610,7 +610,8 @@ public actor CalendarService {
     // MARK: - calendar_find_available_times
 
     /// `calendar_find_available_times`: free slots of at least the requested length
-    /// inside daily working hours, treating every non-free, non-cancelled event as busy.
+    /// inside daily working hours, treating every non-free, non-cancelled event as busy
+    /// unless the user declined the invitation.
     public func findAvailableTimes(_ args: Arguments) async throws -> Value {
         try await ensureAccess()
 
@@ -672,6 +673,9 @@ public actor CalendarService {
             let predicate = store.predicateForEvents(withStart: searchStart, end: searchEnd, calendars: calendars)
             for event in store.events(matching: predicate) {
                 guard event.availability != .free, event.status != .canceled else { continue }
+                // An invitation the user declined stays in the store but isn't
+                // time they'll spend; counting it hid real free slots.
+                if event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined { continue }
                 // After the free check, so the note names only calendars that
                 // would otherwise have blocked time.
                 if skipBackground, let calendar = event.calendar, Self.isBackground(event, in: calendar) {

@@ -2,7 +2,7 @@
 //  MenuContent.swift
 //  MacBridge (app) · MacBridge
 //
-//  The menu-bar panel: status, permissions, client setup, clients and activity.
+//  The menu-bar panel: status, access, permissions, client setup, clients and activity.
 //
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
@@ -10,9 +10,9 @@
 import MacBridgeKit
 import SwiftUI
 
-/// The menu-bar panel: whether the bridge is up, what is granted, who is
-/// connected, and what they just did. Policy, launch at login and diagnostics live in
-/// Settings.
+/// The menu-bar panel: whether the bridge is up, whether clients may write, what is
+/// granted, who is connected, and what they just did. Read-only is switchable here;
+/// the rest of the policy, launch at login and diagnostics live in Settings.
 struct MenuContent: View {
     @ObservedObject var model: AppModel
     /// Observed separately: `AppModel.log` is itself an ObservableObject, and a
@@ -58,10 +58,7 @@ struct MenuContent: View {
             if let other = model.runningCopyMismatch {
                 copyMismatchWarning(other)
             }
-            if model.policy.readOnly {
-                StatusNote(symbol: "lock.fill", tint: .orange,
-                           text: "Read-only: clients can't change your calendars or reminders.")
-            }
+            accessRow
             Divider()
             permissions
             Divider()
@@ -141,6 +138,39 @@ struct MenuContent: View {
                 .accessibilityLabel("\(entry.client.name): \(entry.health.reason)")
             }
         }
+    }
+
+    // MARK: Access
+
+    /// Whether clients may write, always shown and switchable here: the menu-bar
+    /// icon's corner badge says the same thing, and Read-only's refusal tells the
+    /// model the user can turn it off in this panel.
+    private var accessRow: some View {
+        let readOnly = model.policy.readOnly
+        return HStack(spacing: 6) {
+            statusSymbol(readOnly ? "lock.fill" : "pencil", tint: readOnly ? .secondary : .orange)
+                .frame(width: 16)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(readOnly ? "Read-only" : "Read & write")
+                    .font(.caption.weight(.semibold))
+                Text(readOnly
+                     ? "Clients can read but not change your calendars or reminders."
+                     : "Clients can add, change and complete items.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Toggle("Read-only", isOn: $model.policy.readOnly)
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+                .help(readOnly ? "Allow clients to make changes" : "Stop clients from making changes")
+        }
+        .padding(8)
+        .background((readOnly ? Color.secondary : Color.orange).opacity(0.10),
+                    in: RoundedRectangle(cornerRadius: 6))
+        .accessibilityElement(children: .combine)
     }
 
     /// The failure that is otherwise invisible: this app running while the clients

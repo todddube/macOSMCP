@@ -20,6 +20,15 @@ notes:
 | 2026-11-21 | Menu-bar animation CPU cut about 10× (one call: ~44% for 11 s → ~1 s); accept loop hardened |
 | 2026-11-21 | Writes **richer repeats** (weekdays, "2nd Tuesday", last weekday, days of the month), **several alerts** and **per-event time zones** |
 
+Done since (2026-12-13, unreleased; in the README's "Unreleased" notes):
+
+| Date | Change |
+|---|---|
+| 2026-12-13 | Menu-bar icon **access badge**: orange pencil = clients may write, lock = Read-only |
+| 2026-12-13 | Read-only switch in the **panel** (always-visible access row) and the **right-click menu** |
+| 2026-12-13 | Read-only switched on during a delete prompt now refuses the delete even if Allow is pressed |
+| 2026-12-13 | `calendar_find_available_times` ignores invitations the user declined |
+
 ## Next up (in order)
 
 1. [x] **Decide the version.** Kept **1.9.0**, build 10, dated 2026-11-25, since nothing
@@ -104,6 +113,14 @@ Quit MacBridge and open it from Finder.
 - [ ] **Decide:** it also shows at login when "Open MacBridge at login" is on (login
       items don't carry the client marker). Skip it there, or keep it?
 
+### Access badge (new, 2026-12-13)
+
+- [x] Orange pencil badge reads clearly on a dark, wallpaper-tinted bar (checked 2026-12-13).
+- [ ] Lock badge in Read-only, with and without clients installed (template case).
+- [ ] Badge on the highlighted icon (panel open): no dark hole where the disc is cleared.
+- [ ] The right-click **Read-only** item's checkmark and the panel switch stay in step.
+- [ ] Retake `docs/images/panel.png`: it predates the access row.
+
 ### Prompts, resources and richer writes (new since the 1.9.0 build)
 
 - [ ] **Prompts.** `/mcp__macbridge__daily-agenda`, `…plan-my-week` and
@@ -141,6 +158,19 @@ Done: prompts, resources, richer repeats and alerts (see "Where things stand").
 | 8 | **Change notifications** from `EKEventStoreChanged` | Medium | Lets clients refresh resources. Coarse signal (no diff). Better done after the 2026-07-28 spec move, which replaces subscriptions. |
 
 Suggested 1.10 scope: #1, #2, #3 (all low effort) plus #4.
+
+### Found in the 2026-12-13 audit
+
+| # | Addition | Effort | Notes |
+|---|---|---|---|
+| A1 | **Search events by attendee** ("meetings with Sarah") | Low | `query` matches only title, location and notes (`CalendarService.swift`). |
+| A2 | **Page event search** (`offset`) | Low | `calendar_search_events` reports `truncated` but can't fetch the next page; reminder search can. |
+| A3 | **Reminder priority filter and sort** | Low | "My high-priority tasks" can't be asked today. |
+| A4 | **Reminder alerts before the due time**, and several of them | Low–medium | Create adds one alert at the due time only; events already take `alarms_minutes_before`. |
+| A5 | **Calendar and list colours** | Low | `EKCalendar.cgColor`; read in listings, settable on `reminders_create_list`. |
+| A6 | **Created and modified dates** on events and reminders | Low | Answers "what changed this week". |
+| A7 | **Single-reminder lookup** reads only that reminder, with full alarm details | Low | The `reminder_id` path fetches the whole store; alarms show only as a count. |
+| A8 | **Per-domain Read-only** (e.g. Reminders writable, Calendar read-only) | Medium | `AccessPolicy` is all-or-nothing today. |
 
 ### Not possible through EventKit
 
@@ -191,6 +221,7 @@ Decisions that shape the next few releases, though none is urgent this week.
 | **MCP spec 2026-07-28** | swift-sdk 0.12.1 (the latest) doesn't support it; Claude Desktop negotiates 2025-11-25. | When swift-sdk 0.13 or later ships (PR #314). |
 | **Confirm through the client (elicitation)** rather than MacBridge's own popup | Needs the 2026-07-28 SDK, and Claude Desktop doesn't support it reliably yet. | Once the main clients support it; keep the popup as the fallback. |
 | **Claude Desktop extension (.mcpb) / MCP registry listing** | Optional. A bundled extension fits poorly with an app that has to be installed and granted permissions. | After the first published release (see Distribution). |
+| **CLI policy commands** (`macbridge policy read-only on`, etc.) | Not needed yet: the panel and right-click menu switch Read-only in one click. | When scripting or headless setups ask for it. |
 | **Per-connection threads** | Each connection holds a thread while connected. Measured 2026-11-21: 320 concurrent connections ran fine (325 threads, 71 MB, no fd leak), and silent connections are now closed after 10 s. Fine for real use. | With the Swift 6 move. |
 
 ## Performance (measured 2026-11-21)
