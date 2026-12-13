@@ -99,8 +99,11 @@ struct MenuContent: View {
                 .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text("MacBridge \(MacBridge.version)")
-                    .font(.headline)
+                HStack(spacing: 6) {
+                    Text("MacBridge \(MacBridge.version)")
+                        .font(.headline)
+                    modeChip
+                }
                 Text(statusText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -153,15 +156,22 @@ struct MenuContent: View {
     /// model the user can turn it off in this panel.
     private var accessRow: some View {
         let readOnly = model.policy.readOnly
-        return HStack(spacing: 6) {
-            statusSymbol(readOnly ? "lock.fill" : "pencil", tint: readOnly ? .secondary : .orange)
-                .frame(width: 16)
+        let tint: Color = readOnly ? .secondary : .orange
+        return HStack(spacing: 8) {
+            Image(systemName: readOnly ? "lock.circle.fill" : "pencil.circle.fill")
+                .font(.title2)
+                // White glyph on a tinted disc in both modes; grey on grey hid the lock.
+                .foregroundStyle(.white, tint)
+                .symbolRenderingMode(.palette)
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(readOnly ? "Read-only" : "Read & write")
-                    .font(.caption.weight(.semibold))
+                Text(readOnly ? "Read-only" : "Read & write is on")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(readOnly ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.orange))
                 Text(readOnly
                      ? "Clients can read but not change your calendars or reminders."
-                     : "Clients can add, change and complete items.")
+                     : "Clients can add, change and complete events and reminders.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -174,9 +184,32 @@ struct MenuContent: View {
                 .help(readOnly ? "Allow clients to make changes" : "Stop clients from making changes")
         }
         .padding(8)
-        .background((readOnly ? Color.secondary : Color.orange).opacity(0.10),
-                    in: RoundedRectangle(cornerRadius: 6))
+        .background(tint.opacity(readOnly ? 0.08 : 0.16), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(tint.opacity(readOnly ? 0.25 : 0.7), lineWidth: readOnly ? 0.5 : 1.5)
+        )
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: readOnly)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The mode beside the title, so it's the first thing the panel says: an orange
+    /// READ & WRITE chip, or a grey READ-ONLY one.
+    private var modeChip: some View {
+        let readOnly = model.policy.readOnly
+        return Label(readOnly ? "READ-ONLY" : "READ & WRITE",
+                     systemImage: readOnly ? "lock.fill" : "pencil")
+            .labelStyle(.titleAndIcon)
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(readOnly ? AnyShapeStyle(.secondary) : AnyShapeStyle(.white))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(readOnly ? AnyShapeStyle(.quaternary) : AnyShapeStyle(Color.orange), in: Capsule())
+            .fixedSize()
+            .help(readOnly ? "Clients can't change anything" : "Clients can make changes")
+            // The access row just below announces the mode; saying it in the
+            // header too made VoiceOver read it twice.
+            .accessibilityHidden(true)
     }
 
     /// The failure that is otherwise invisible: this app running while the clients

@@ -236,8 +236,9 @@ final class BridgeTraffic: ObservableObject {
     ///   them all in the bar's one colour. The template is left for an installation
     ///   with no clients at all.
     /// - Parameter access: Whether clients may change data, shown as a corner badge:
-    ///   an orange pencil while writes are allowed, a lock in Read-only. The pencil
-    ///   needs colour, so only a Read-only installation with no clients is a template.
+    ///   while writes are allowed the whole bridge turns orange, with a white pencil
+    ///   on an orange disc; a lock in Read-only. Read & write needs colour, so only a
+    ///   Read-only installation with no clients is a template.
     func menuBarImage(alert: Bool, dots: [ClientHealth.Level], access: BridgeRenderer.AccessBadge) -> NSImage {
         // Real calls only: ambient cars are for the panel, see `menuBarIsMoving`.
         var snapshot = snapshot
@@ -245,10 +246,26 @@ final class BridgeTraffic: ObservableObject {
         let needsColour = alert || isActive || dots.contains { $0 != .absent } || access == .readWrite
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
             guard let cg = NSGraphicsContext.current?.cgContext else { return false }
+            // Read & write paints the whole bridge orange, the colour of write
+            // traffic, so the mode reads at a glance; Read-only keeps the bar's own
+            // text colour. Resolved here, inside the handler, like the rest of the
+            // palette.
+            var palette: BridgeRenderer.Palette = needsColour ? .menuBar : .menuBarTemplate
+            if access == .readWrite {
+                // systemOrange is about 2:1 on a light bar, too faint for a 1pt
+                // stroke; a deeper orange there. The current drawing appearance is
+                // the status button's, so this follows the bar, not the system.
+                let lightBar = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .aqua
+                palette.structure = lightBar
+                    ? NSColor(srgbRed: 0.80, green: 0.36, blue: 0.0, alpha: 1).cgColor
+                    : NSColor.systemOrange.cgColor
+                // The alert disc is orange too; on an orange bridge it would vanish,
+                // and "not listening" is the state that most needs seeing.
+                palette.alertBadge = NSColor.systemRed.cgColor
+            }
             BridgeRenderer.draw(
                 cg, in: rect, snapshot: snapshot,
-                palette: needsColour ? .menuBar : .menuBarTemplate, alert: alert, dots: dots,
-                access: access
+                palette: palette, alert: alert, dots: dots, access: access
             )
             return true
         }
@@ -316,7 +333,8 @@ enum BridgeRenderer {
 
     /// What the menu-bar icon's corner badge says about ``AccessPolicy/readOnly``.
     enum AccessBadge: Equatable, Sendable {
-        /// Clients may add, change and delete: an orange pencil, the write cars' colour.
+        /// Clients may add, change and delete: the bridge in orange, the write cars'
+        /// colour, with a white pencil on an orange disc.
         case readWrite
         /// Read-only: a lock in the structure colour.
         case readOnly
@@ -348,7 +366,8 @@ enum BridgeRenderer {
 
         /// The menu bar: the whole bridge in the menu bar's text colour, so it reads
         /// white on a dark bar and black on a light one, with the cars, client dots
-        /// and alert badge in colour. Must be read while the status button's
+        /// and alert badge in colour. `menuBarImage(alert:dots:access:)` swaps the
+        /// structure for orange in Read & write. Must be read while the status button's
         /// appearance is current, as `menuBarImage(alert:dots:access:)` does by reading it
         /// inside its drawing handler, or it resolves for the wrong bar.
         static var menuBar: Palette {
@@ -467,11 +486,14 @@ enum BridgeRenderer {
             cg.strokePath()
 
         case .readWrite:
+            // A solid orange disc with a white pencil: a badge, not just a glyph,
+            // so it still stands out against the orange bridge behind it.
+            fillCircle(cg, at: c, radius: r, color: palette.write)
             // A pencil leaning right, tip at the bottom left: shaft, then point.
             cg.translateBy(x: c.x, y: c.y)
             cg.rotate(by: -.pi / 4)
-            let w = r * 0.62, shaft = r * 1.25, tip = r * 0.6
-            cg.setFillColor(palette.write)
+            let w = r * 0.5, shaft = r * 1.0, tip = r * 0.45
+            cg.setFillColor(NSColor.white.cgColor)
             cg.fill(CGRect(x: -w / 2, y: -shaft / 2 + tip / 2, width: w, height: shaft))
             cg.move(to: CGPoint(x: -w / 2, y: -shaft / 2 + tip / 2 - r * 0.08))
             cg.addLine(to: CGPoint(x: w / 2, y: -shaft / 2 + tip / 2 - r * 0.08))
