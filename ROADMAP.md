@@ -131,8 +131,10 @@ Live tests cover these (`make verify`), but check how they look in Apple's apps:
 
 ### Access badge (new, 2026-12-13)
 
-- [x] Orange pencil badge reads clearly on a dark, wallpaper-tinted bar (checked 2026-12-13).
-- [ ] Lock badge in Read-only, with and without clients installed (template case).
+- [x] Read & write: orange bridge and orange pencil badge read clearly on light and dark
+      menu bars (checked 2026-12-13, build 24).
+- [x] Read-only: lock badge on the icon and the grey lock row in the panel (checked
+      2026-12-13, build 24). Still unchecked: with no clients installed (template case).
 - [ ] Badge on the highlighted icon (panel open): no dark hole where the disc is cleared.
 - [ ] The right-click **Read-only** item's checkmark and the panel switch stay in step.
 - [ ] Retake `docs/images/panel.png`: it predates the access row.
