@@ -34,7 +34,7 @@ struct ToolMetadataTests {
     func alwaysAsk() {
         let marked = Set(tools.filter { $0._meta?[ToolMetadata.requiresUserInteractionKey] == .bool(true) }.map(\.name))
         #expect(marked == ToolRegistry.destructiveToolNames)
-        #expect(marked == ["calendar_cancel_event", "reminders_delete_list", "reminders_delete_reminder"])
+        #expect(marked == ["calendar_cancel_event", "calendar_delete_calendar", "reminders_delete_list", "reminders_delete_reminder"])
     }
 
     @Test("The marker reaches the wire as a top-level _meta key")
@@ -47,11 +47,11 @@ struct ToolMetadataTests {
         #expect(json["title"] as? String == "Cancel Event")
     }
 
-    @Test("Only the five read tools have output schemas, and they stay permissive")
+    @Test("Only the six read tools have output schemas, and they stay permissive")
     func outputSchemaShape() throws {
         let withSchema = Set(tools.filter { $0.outputSchema != nil }.map(\.name))
         #expect(withSchema == Set(ToolMetadata.outputSchemas.keys))
-        #expect(withSchema.count == 5)
+        #expect(withSchema.count == 6)
         for tool in tools {
             guard let schema = tool.outputSchema?.objectValue else { continue }
             #expect(schema["type"]?.stringValue == "object", "'\(tool.name)'")
@@ -131,8 +131,13 @@ struct ToolMetadataTests {
                 .object(["slots": .array([slot]), "count": 1, "requested_duration_minutes": 30,
                          "searched_from": "a", "searched_to": "b", "working_hours": "09:00–17:00", "ignored": "x"]),
             ],
+            "calendar_check_conflicts": [
+                .object(["conflict": false, "conflicts": .array([]), "count": 0, "start": "a", "end": "b"]),
+                .object(["conflict": true, "conflicts": .array([event]), "count": 1, "ignored": "x"]),
+            ],
             "reminders_list_lists": [
                 .object(["lists": .array([]), "count": 0]),
+                .object(["lists": .array([.object(["id": "1", "title": "Home", "writable": true, "color": "#FF9500"])]), "count": 1]),
             ],
             "reminders_search_reminders": [
                 .object(["reminders": .array([]), "count": 0, "warning": "No reminder lists available to search."]),

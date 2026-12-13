@@ -24,10 +24,10 @@ struct ToolInventoryTests {
 
     let tools = ToolRegistry.definitions()
 
-    @Test("The expected 18 tools are present, 8 calendar and 10 reminders")
+    @Test("The expected 22 tools are present, 12 calendar and 10 reminders")
     func inventorySize() {
-        #expect(tools.count == 18)
-        #expect(tools.filter { $0.name.hasPrefix("calendar_") }.count == 8)
+        #expect(tools.count == 22)
+        #expect(tools.filter { $0.name.hasPrefix("calendar_") }.count == 12)
         #expect(tools.filter { $0.name.hasPrefix("reminders_") }.count == 10)
     }
 
@@ -76,10 +76,10 @@ struct ToolInventoryTests {
         }
     }
 
-    @Test("Exactly the three data-destroying tools carry destructiveHint")
+    @Test("Exactly the four data-destroying tools carry destructiveHint")
     func destructiveSet() {
         #expect(ToolRegistry.destructiveToolNames == [
-            "calendar_cancel_event", "reminders_delete_reminder", "reminders_delete_list",
+            "calendar_cancel_event", "calendar_delete_calendar", "reminders_delete_reminder", "reminders_delete_list",
         ])
     }
 

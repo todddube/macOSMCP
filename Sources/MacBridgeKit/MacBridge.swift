@@ -57,11 +57,12 @@ public enum MacBridge {
         tomorrow and +7d. Times are in the Mac's local time zone, or an event's time_zone when given.
 
         Before proposing a meeting slot, call calendar_find_available_times rather than reading \
-        events and reasoning about the gaps yourself.
+        events and reasoning about the gaps yourself. Before booking a time the user named, call \
+        calendar_check_conflicts.
 
-        Two tools destroy data and cannot be undone: calendar_cancel_event and \
-        reminders_delete_list, which also deletes every reminder on the list. Confirm with the user \
-        before either. When a task is merely finished, call reminders_complete_reminder rather than \
+        Three tools destroy data and cannot be undone: calendar_cancel_event, \
+        calendar_delete_calendar and reminders_delete_list (the last two also delete everything on \
+        the calendar or list). Confirm with the user before any of them. When a task is merely finished, call reminders_complete_reminder rather than \
         reminders_delete_reminder.
         """
 }

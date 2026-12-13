@@ -29,6 +29,10 @@ enum ToolMetadata {
         "calendar_cancel_event": "Cancel Event",
         "calendar_open_event": "Open Event",
         "calendar_find_available_times": "Find Available Times",
+        "calendar_check_conflicts": "Check Conflicts",
+        "calendar_create_calendar": "Create Calendar",
+        "calendar_update_calendar": "Update Calendar",
+        "calendar_delete_calendar": "Delete Calendar",
         "reminders_list_lists": "List Reminder Lists",
         "reminders_search_reminders": "Search Reminders",
         "reminders_create_reminder": "Create Reminder",
@@ -95,8 +99,9 @@ enum ToolMetadata {
                 "end": Schema.string("End of the range searched."),
                 "query": Schema.string("The text filter, when one was given."),
                 "calendars_searched": Schema.array("Calendars searched, when some were named.", items: .object(["type": .string("string")])),
-                "truncated": Schema.boolean("True when more events matched than limit allowed."),
-                "total_matched": Schema.integer("How many events matched before limit applied."),
+                "truncated": Schema.boolean("True when more events matched than this result holds; page with offset."),
+                "total_matched": Schema.integer("How many events matched before limit and offset applied."),
+                "offset": Schema.integer("The offset applied, when not zero."),
                 "warning": Schema.string("A note about the result, such as a narrowed range."),
             ],
             required: ["events", "count"]
@@ -121,6 +126,17 @@ enum ToolMetadata {
             ],
             required: ["slots", "count"]
         ),
+        "calendar_check_conflicts": Schema.object(
+            properties: [
+                "conflict": Schema.boolean("True when anything overlaps the proposed time."),
+                "conflicts": Schema.array("The overlapping events, soonest first.", items: eventItem),
+                "count": Schema.integer("How many events overlap."),
+                "start": Schema.string("Start of the time checked."),
+                "end": Schema.string("End of the time checked."),
+                "ignored": Schema.string("Which subscribed calendars' all-day events were not counted."),
+            ],
+            required: ["conflict", "conflicts", "count"]
+        ),
         "reminders_list_lists": Schema.object(
             properties: [
                 "lists": Schema.array("Every reminder list.", items: reminderListItem),
@@ -131,7 +147,7 @@ enum ToolMetadata {
         ),
         "reminders_search_reminders": Schema.object(
             properties: [
-                "reminders": Schema.array("Matching reminders, soonest due first.", items: reminderItem),
+                "reminders": Schema.array("Matching reminders, in sort_by order (soonest due first by default).", items: reminderItem),
                 "count": Schema.integer("How many reminders are in this result."),
                 "total_matched": Schema.integer("How many reminders matched before limit and offset applied."),
                 "offset": Schema.integer("The offset applied, when not zero."),
@@ -152,6 +168,7 @@ enum ToolMetadata {
             "type": Schema.string("local, caldav, exchange, subscription, birthday or unknown."),
             "source": Schema.string("The account the calendar belongs to."),
             "subscribed": Schema.boolean("True for a subscribed calendar."),
+            "color": Schema.string("The calendar's colour as #RRGGBB."),
         ],
         required: ["id", "title", "writable", "type"]
     )
@@ -195,6 +212,7 @@ enum ToolMetadata {
             "title": Schema.string("The list's name."),
             "writable": Schema.boolean("Whether reminders can be added or changed."),
             "source": Schema.string("The account the list belongs to."),
+            "color": Schema.string("The list's colour as #RRGGBB."),
             "incomplete_count": Schema.integer("How many reminders are not completed."),
         ],
         required: ["id", "title", "writable"]
@@ -218,6 +236,7 @@ enum ToolMetadata {
             "recurring": Schema.boolean("True when it repeats."),
             "repeats": Schema.string("How it repeats."),
             "alarm_count": Schema.integer("How many alerts it has."),
+            "alarms": Schema.array("Each alert, when one reminder is looked up by reminder_id.", items: .object(["type": .string("object")])),
         ],
         required: ["id", "title", "completed"]
     )

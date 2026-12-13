@@ -28,6 +28,10 @@ Done since (2026-12-13, unreleased; in the README's "Unreleased" notes):
 | 2026-12-13 | Read-only switch in the **panel** (always-visible access row) and the **right-click menu** |
 | 2026-12-13 | Read-only switched on during a delete prompt now refuses the delete even if Allow is pressed |
 | 2026-12-13 | `calendar_find_available_times` ignores invitations the user declined |
+| 2026-12-13 | Backlog #1 **completed reminders by date** (`completed_after` / `completed_before`) |
+| 2026-12-13 | Backlog #2 **`calendar_check_conflicts`** |
+| 2026-12-13 | Backlog #3 **create, rename/recolour and delete calendars** (delete confirmed) |
+| 2026-12-13 | Audit A1 attendee search, A2 event paging, A3 priority filter/sort, A5 colours, A7 direct reminder lookup with alerts |
 
 ## Next up (in order)
 
@@ -113,6 +117,16 @@ Quit MacBridge and open it from Finder.
 - [ ] **Decide:** it also shows at login when "Open MacBridge at login" is on (login
       items don't carry the client marker). Skip it there, or keep it?
 
+### New tools (2026-12-13)
+
+Live tests cover these (`make verify`), but check how they look in Apple's apps:
+
+- [ ] A calendar made with `calendar_create_calendar` and a colour shows that colour in
+      Calendar.app and syncs to iPhone.
+- [ ] Deleting a calendar shows the confirmation with its upcoming-event count.
+- [ ] Ask Claude "what did I finish this week?" and "meetings with <name>"; check it picks
+      the new parameters.
+
 ### Access badge (new, 2026-12-13)
 
 - [x] Orange pencil badge reads clearly on a dark, wallpaper-tinted bar (checked 2026-12-13).
@@ -148,28 +162,28 @@ Done: prompts, resources, richer repeats and alerts (see "Where things stand").
 
 | # | Addition | Effort | Notes |
 |---|---|---|---|
-| 1 | **Completed reminders by date** ("what did I finish this week?") | Low | `predicateForCompletedReminders(withCompletionDateStarting:ending:calendars:)`. Today `include_completed` has no date window. Pairs well with a `weekly-review` prompt. |
-| 2 | **Conflict check** (`calendar_check_conflicts` for a proposed time) | Low | Reuses the free-time logic. che-ical-mcp has it. |
-| 3 | **Create, rename and delete calendars** | Low | `EKCalendar(for:eventStore:)`, `saveCalendar`, `removeCalendar`. Reminder lists already have this; calendars don't. Delete goes through the confirmation prompt. |
+| 1 | ✅ **Completed reminders by date** ("what did I finish this week?") | Low | `predicateForCompletedReminders(withCompletionDateStarting:ending:calendars:)`. Today `include_completed` has no date window. Pairs well with a `weekly-review` prompt. |
+| 2 | ✅ **Conflict check** (`calendar_check_conflicts` for a proposed time) | Low | Reuses the free-time logic. che-ical-mcp has it. |
+| 3 | ✅ **Create, rename and delete calendars** | Low | `EKCalendar(for:eventStore:)`, `saveCalendar`, `removeCalendar`. Reminder lists already have this; calendars don't. Delete goes through the confirmation prompt. |
 | 4 | **One-click Connect for Cursor, Windsurf and VS Code** ([#2](../../issues/2)) | Medium | Reuses `ClientSetup.detect` and `ClientConfigWriter`. Each editor has its own file, and some allow comments (JSONC), which the writer must not break. Widens who can use MacBridge more than any tool does. |
 | 5 | **Reminder start date and location reminders** ("remind me when I get home") | Medium | `startDateComponents`; `EKAlarm.structuredLocation` + `proximity`. A place name has to be turned into coordinates (MapKit geocoding); check what permission or entitlement that needs. |
 | 6 | **Batch operations** (create, move or complete many at once, with per-item results) | Medium | Fewer round trips for "move all of Friday to Monday". Batch deletes need one confirmation listing everything. |
 | 7 | **Undo for destructive tools** (snapshot before delete) | Medium | A safety net only che-ical-mcp offers. EventKit can't restore an id, so undo recreates the item with a new id. |
 | 8 | **Change notifications** from `EKEventStoreChanged` | Medium | Lets clients refresh resources. Coarse signal (no diff). Better done after the 2026-07-28 spec move, which replaces subscriptions. |
 
-Suggested 1.10 scope: #1, #2, #3 (all low effort) plus #4.
+Suggested 1.10 scope: #1, #2, #3 (all low effort) plus #4. #1–#3 done 2026-12-13; #4 is next.
 
 ### Found in the 2026-12-13 audit
 
 | # | Addition | Effort | Notes |
 |---|---|---|---|
-| A1 | **Search events by attendee** ("meetings with Sarah") | Low | `query` matches only title, location and notes (`CalendarService.swift`). |
-| A2 | **Page event search** (`offset`) | Low | `calendar_search_events` reports `truncated` but can't fetch the next page; reminder search can. |
-| A3 | **Reminder priority filter and sort** | Low | "My high-priority tasks" can't be asked today. |
+| A1 | ✅ **Search events by attendee** ("meetings with Sarah") | Low | `query` matches only title, location and notes (`CalendarService.swift`). |
+| A2 | ✅ **Page event search** (`offset`) | Low | `calendar_search_events` reports `truncated` but can't fetch the next page; reminder search can. |
+| A3 | ✅ **Reminder priority filter and sort** | Low | "My high-priority tasks" can't be asked today. |
 | A4 | **Reminder alerts before the due time**, and several of them | Low–medium | Create adds one alert at the due time only; events already take `alarms_minutes_before`. |
-| A5 | **Calendar and list colours** | Low | `EKCalendar.cgColor`; read in listings, settable on `reminders_create_list`. |
+| A5 | ✅ **Calendar and list colours** | Low | `EKCalendar.cgColor`; read in listings, settable on `reminders_create_list`. |
 | A6 | **Created and modified dates** on events and reminders | Low | Answers "what changed this week". |
-| A7 | **Single-reminder lookup** reads only that reminder, with full alarm details | Low | The `reminder_id` path fetches the whole store; alarms show only as a count. |
+| A7 | ✅ **Single-reminder lookup** reads only that reminder, with full alarm details | Low | The `reminder_id` path fetches the whole store; alarms show only as a count. |
 | A8 | **Per-domain Read-only** (e.g. Reminders writable, Calendar read-only) | Medium | `AccessPolicy` is all-or-nothing today. |
 
 ### Not possible through EventKit

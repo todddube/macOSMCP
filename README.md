@@ -21,7 +21,7 @@ when you click it. Requires macOS 14+. Free to use, modify and share under the
                                  ▼
                     MacBridge.app (menu bar)     ← the same binary, launched with no arguments
                     ├─ BridgeServer      one connection per client, kernel-verified identity
-                    ├─ ToolRegistry      18 tools, name → handler table
+                    ├─ ToolRegistry      22 tools, name → handler table
                     ├─ ActivityLog       what the menu bar shows
                     └─ MacBridgeKit      EventKit lives here; TCC is granted once, to the app
 ```
@@ -52,16 +52,27 @@ iCloud, Google, Exchange or other accounts set up in Calendar shows up too).
 
 ## Tools
 
-| | Calendar (8) | Reminders (10) |
+| | Calendar (12) | Reminders (10) |
 |---|---|---|
-| Read | `calendar_list_calendars`, `calendar_search_events`, `calendar_find_available_times` | `reminders_list_lists`, `reminders_search_reminders` |
-| Write | `calendar_create_event`, `calendar_update_event`, `calendar_reschedule_event`, `calendar_open_event` | `reminders_create_reminder`, `reminders_update_reminder`, `reminders_complete_reminder`, `reminders_open_reminder`, `reminders_create_list`, `reminders_update_list` |
-| Destructive | `calendar_cancel_event` | `reminders_delete_reminder`, `reminders_delete_list` |
+| Read | `calendar_list_calendars`, `calendar_search_events`, `calendar_find_available_times`, `calendar_check_conflicts` | `reminders_list_lists`, `reminders_search_reminders` |
+| Write | `calendar_create_event`, `calendar_update_event`, `calendar_reschedule_event`, `calendar_open_event`, `calendar_create_calendar`, `calendar_update_calendar` | `reminders_create_reminder`, `reminders_update_reminder`, `reminders_complete_reminder`, `reminders_open_reminder`, `reminders_create_list`, `reminders_update_list` |
+| Destructive | `calendar_cancel_event`, `calendar_delete_calendar` | `reminders_delete_reminder`, `reminders_delete_list` |
 
 One search tool per domain rather than several narrow ones: today's schedule, a text search,
 overdue items and upcoming items are all parameters of `reminders_search_reminders` and
 `calendar_search_events`. A model picks parameters more reliably than it picks between five
 near-identical tools.
+
+Highlights of what the two search tools answer:
+
+- **"What did I get done this week?"** `reminders_search_reminders` with `completed_after` (and
+  optionally `completed_before`) returns reminders finished in that window, newest first.
+- **"What's high priority?"** Filter by `priority` (`high`, `medium`, `low`, `none`) or order by
+  `sort_by: "priority"`.
+- **"Meetings with Sarah."** `calendar_search_events`' `query` matches attendee and organizer
+  names and addresses as well as title, location and notes.
+- **Long results page.** Both searches take `offset`; `truncated` says there's more.
+- **One reminder in full.** `reminder_id` looks up just that reminder, alerts included.
 
 Dates accept `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM[:SS]`, full ISO-8601, or relative values: `today`,
 `tomorrow`, `now`, `+7d`, `-3d`, `+2w`, `+1mo`, `+2h`, `+30min`. Output is always one canonical form, so a client never has
@@ -74,6 +85,17 @@ you declined do not block;
 all-day events block their whole span. Birthdays, and all-day events on subscribed calendars such
 as public holidays, don't block unless `include_subscribed` is set or `calendars` names them; timed
 events on subscribed calendars still do. The result says what was left out.
+
+`calendar_check_conflicts` answers "is 2pm Thursday free?" for a time the user named, by the same
+rules, and lists what it overlaps. Back-to-back isn't a clash, and `ignore_event_id` leaves out the
+event being moved.
+
+Calendars can be created, renamed, recoloured and deleted (`calendar_create_calendar`,
+`calendar_update_calendar`, `calendar_delete_calendar`), as reminder lists already could. Deleting
+a calendar takes its events with it (and its reminders, on accounts that keep both in one
+calendar) and goes through **Ask before deleting**, whose prompt names the account; the default
+calendar for new events can't be deleted, and a name two accounts share must be given by id. Calendars and lists report their `color` as `#RRGGBB`, and take
+one on create and update (a hex value or a name such as `blue` or `teal`).
 
 Search results stay short: each event says how it repeats and, for an invitation, how you
 replied. Pass `event_id` to `calendar_search_events` for one event in full: who is invited and
@@ -152,7 +174,7 @@ MacBridge does nothing on its own — a client has to be told to run `macbridge 
 panel states where you are:
 
 ```
-  ● MacBridge 1.9.0                          18 tools
+  ● MacBridge 1.9.0                          22 tools
     Listening — 12 calls, 1 failed
 
   ✎ Read & write                                [ ●○ ]
@@ -375,6 +397,14 @@ gets when it's refused ("turn off Read-only in the MacBridge menu-bar panel") is
 Turning on Read-only while a delete confirmation is up refuses that delete even if Allow is
 pressed afterwards. `calendar_find_available_times` no longer counts invitations you declined
 as busy time. VoiceOver reads the mode as part of the icon's label.
+
+Four new calendar tools, 22 in all. `calendar_check_conflicts` says whether a proposed time clashes
+and with what. `calendar_create_calendar`, `calendar_update_calendar` and
+`calendar_delete_calendar` manage calendars the way the list tools manage reminder lists; deleting
+one asks first. Calendars and lists now show and accept a colour. `reminders_search_reminders`
+finds what was completed in a date range (`completed_after`, `completed_before`), filters and sorts
+by priority, and looks up a single `reminder_id` directly with its alerts.
+`calendar_search_events` matches attendees and the organizer in `query` and pages with `offset`.
 
 **1.9.0** · 2026-11-25 — macOS 26/27 polish, safer confirmations, and richer tool metadata.
 Requires macOS 14 or later. The delete confirmation now floats above whatever app you're in

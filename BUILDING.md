@@ -74,7 +74,7 @@ stamped on its build output, and codesign then refuses the bundle. Override with
 make help       # every target, and which Xcode was found
 make build      # SwiftPM: MacBridgeKit + the macbridge CLI
 make test       # unit tests; no permissions, no user data
-make verify     # the live tests too: real writes on a scratch list, deleted afterwards
+make verify     # the live tests too: real writes on a scratch list and calendar, deleted afterwards
 make app        # build MacBridge.app (Release; CONFIG=Debug for a debug build)
 make install    # build, install to /Applications, launch
 make run        # launch the installed app

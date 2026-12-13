@@ -25,6 +25,7 @@ enum ReminderMapping {
             "writable": .bool(cal.allowsContentModifications),
         ]
         if let source = cal.source?.title { out["source"] = .string(source) }
+        if let color = CalendarMapping.hexColor(cal.cgColor) { out["color"] = .string(color) }
         if let incompleteCount { out["incomplete_count"] = .int(incompleteCount) }
         return .object(out)
     }
@@ -32,7 +33,8 @@ enum ReminderMapping {
     // MARK: Reminders
 
     /// One reminder, including its `id`. `now` decides the `overdue` flag.
-    static func reminder(_ reminder: EKReminder, now: Date = Date()) -> Value {
+    /// `details` adds each alert (`alarms`), as a single-reminder lookup returns.
+    static func reminder(_ reminder: EKReminder, now: Date = Date(), details: Bool = false) -> Value {
         var out: [String: Value] = [
             "id": .string(reminder.calendarItemIdentifier),
             "title": .string(reminder.title ?? "(no title)"),
@@ -80,6 +82,7 @@ enum ReminderMapping {
         }
         if let alarms = reminder.alarms, !alarms.isEmpty {
             out["alarm_count"] = .int(alarms.count)
+            if details { out["alarms"] = .array(alarms.map(CalendarMapping.alarm)) }
         }
         return .object(out)
     }

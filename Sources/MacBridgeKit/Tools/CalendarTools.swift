@@ -65,12 +65,13 @@ enum CalendarTools {
                     "event_id": Schema.string("Return just this event, with attendees and alerts. Pass occurrence_date too for one occurrence of a repeating event."),
                     "occurrence_date": Schema.string("With event_id: the occurrence of a repeating event to return, as search returned it."),
                     "include_details": Schema.boolean("Include attendees, alerts and availability for every event.", default: false),
-                    "query": Schema.string("Case-insensitive text matched against title, location and notes."),
+                    "query": Schema.string("Case-insensitive text matched against title, location, notes, and the names and addresses of attendees and the organizer (\"meetings with Sarah\")."),
                     "start_date": Schema.string("Start of the range, inclusive. Defaults to today. \(Schema.dateFormats)"),
                     "end_date": Schema.string("End of the range, inclusive. Defaults to the end of the 7th day, counting start_date's day as the first. \(Schema.dateFormats)"),
                     "calendars": Schema.stringList("Restrict to these calendar names or ids."),
                     "include_all_day": Schema.boolean("Include all-day events.", default: true),
                     "limit": Schema.integer("Maximum events to return.", default: 50, minimum: 1, maximum: 500),
+                    "offset": Schema.integer("Skip this many results, for paging when truncated is true.", default: 0, minimum: 0),
                 ]),
                 annotations: .init(readOnlyHint: true, idempotentHint: true, openWorldHint: false)
             ),
@@ -244,6 +245,77 @@ enum CalendarTools {
                     ]
                 ),
                 annotations: .init(readOnlyHint: true, idempotentHint: true, openWorldHint: false)
+            ),
+            Tool(
+                name: "calendar_check_conflicts",
+                description: """
+                    Check whether a proposed time clashes with anything on the calendar, and list what \
+                    it overlaps. Use it before creating or moving an event to a time the user named. \
+                    It counts busy time the same way calendar_find_available_times does: free, \
+                    cancelled and declined events don't clash, nor do birthdays and all-day events on \
+                    subscribed calendars unless include_subscribed is true. Back-to-back is not a clash.
+                    """,
+                inputSchema: Schema.object(
+                    properties: [
+                        "start": Schema.string("When the proposed event starts; needs a time of day. \(Schema.dateFormats)"),
+                        "end": Schema.string("When it ends, with a time of day. Give this or duration_minutes. \(Schema.dateFormats)"),
+                        "duration_minutes": Schema.integer("Length, when end is not given. Defaults to 60, as calendar_create_event does.", default: 60, minimum: 1, maximum: 1440),
+                        "calendars": Schema.stringList("Only check these calendars. Defaults to all."),
+                        "include_subscribed": Schema.boolean("Count birthdays and all-day events on subscribed calendars too.", default: false),
+                        "ignore_event_id": Schema.string("An event to leave out, such as the one being moved."),
+                    ],
+                    required: ["start"]
+                ),
+                annotations: .init(readOnlyHint: true, idempotentHint: true, openWorldHint: false)
+            ),
+
+            Tool(
+                name: "calendar_create_calendar",
+                description: """
+                    Create a new calendar for events. It is placed in the same account as the user's \
+                    default calendar unless source names another.
+                    """,
+                inputSchema: Schema.object(
+                    properties: [
+                        "title": Schema.string("The calendar name."),
+                        "source": Schema.string("Account to create it in, e.g. iCloud. Omit for the default account."),
+                        "color": Schema.string(Schema.colorHelp),
+                    ],
+                    required: ["title"]
+                ),
+                annotations: .init(readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false)
+            ),
+
+            Tool(
+                name: "calendar_update_calendar",
+                description: """
+                    Rename or recolour a calendar. Its events are untouched, and their ids stay valid. \
+                    Pass title, color, or both.
+                    """,
+                inputSchema: Schema.object(
+                    properties: [
+                        "calendar": Schema.string("The calendar to change, by current name or id."),
+                        "title": Schema.string("The new name."),
+                        "color": Schema.string(Schema.colorHelp),
+                    ],
+                    required: ["calendar"]
+                ),
+                annotations: .init(readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false)
+            ),
+
+            Tool(
+                name: "calendar_delete_calendar",
+                description: """
+                    Delete a calendar and every event on it (and its reminders, for an account that keeps \
+                    both in one calendar). This cannot be undone — always confirm the calendar name with \
+                    the user first. The default calendar for new events can't be deleted. When two \
+                    accounts have a calendar with the same name, pass its id.
+                    """,
+                inputSchema: Schema.object(
+                    properties: ["calendar": Schema.string("The calendar to delete, by name or id.")],
+                    required: ["calendar"]
+                ),
+                annotations: .init(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false)
             ),
         ]
     }

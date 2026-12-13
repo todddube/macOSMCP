@@ -34,6 +34,10 @@ public actor ToolRegistry {
             "calendar_cancel_event":         { try await calendar.cancelEvent($0) },
             "calendar_open_event":           { try await calendar.openEvent($0) },
             "calendar_find_available_times": { try await calendar.findAvailableTimes($0) },
+            "calendar_check_conflicts":      { try await calendar.checkConflicts($0) },
+            "calendar_create_calendar":      { try await calendar.createCalendar($0) },
+            "calendar_update_calendar":      { try await calendar.updateCalendar($0) },
+            "calendar_delete_calendar":      { try await calendar.deleteCalendar($0) },
 
             "reminders_list_lists":          { try await reminders.listLists($0) },
             "reminders_search_reminders":    { try await reminders.searchReminders($0) },
@@ -137,12 +141,16 @@ public actor ToolRegistry {
     /// Whether a call ``mayRemoveData(_:arguments:)`` flagged really needs asking
     /// about, and what it would remove, in words for the prompt.
     ///
-    /// Only a repeat change can turn out not to: making a one-off event repeat
-    /// loses nothing, and a change the call would refuse isn't worth asking about.
+    /// A repeat change can turn out not to: making a one-off event repeat loses
+    /// nothing, and a change the call would refuse isn't worth asking about. So can
+    /// deleting a calendar the call is certain to refuse, such as the default one.
     /// A destructive tool whose target can't be looked up still asks.
     public func confirmation(_ name: String, arguments: [String: Value]?) async -> (needed: Bool, target: String?) {
         if name == "calendar_update_event" {
             return await calendar.repeatChangeTarget(Arguments(arguments))
+        }
+        if name == "calendar_delete_calendar" {
+            return await calendar.deleteCalendarConfirmation(Arguments(arguments))
         }
         return (true, await confirmationTarget(name, arguments: arguments))
     }

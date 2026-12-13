@@ -186,6 +186,40 @@ struct LiveRoundTripTests {
         }
     }
 
+    @Test("Completed reminders can be found by when they were finished, and filtered by priority")
+    func completedWindowAndPriority() async throws {
+        try await withScratchList { service, list in
+            let urgent = try await service.createReminder(Arguments([
+                "title": .string("Urgent"), "list": .string(list), "priority": .string("high"),
+            ]))
+            _ = try await service.createReminder(Arguments([
+                "title": .string("Someday"), "list": .string(list), "priority": .string("low"),
+            ]))
+            let urgentID = try #require(urgent.objectValue?["reminder"]?.objectValue?["id"]?.stringValue)
+
+            let high = try await service.searchReminders(Arguments([
+                "list": .string(list), "priority": .string("high"),
+            ]))
+            #expect(high.objectValue?["count"]?.intValue == 1)
+
+            let byPriority = try await service.searchReminders(Arguments([
+                "list": .string(list), "sort_by": .string("priority"),
+            ]))
+            let first = byPriority.objectValue?["reminders"]?.arrayValue?.first
+            #expect(first?.objectValue?["title"]?.stringValue == "Urgent")
+
+            _ = try await service.completeReminder(Arguments(["reminder_id": .string(urgentID)]))
+            let done = try await service.searchReminders(Arguments([
+                "list": .string(list), "completed_after": .string("today"),
+            ]))
+            let titles = done.objectValue?["reminders"]?.arrayValue?.compactMap { $0.objectValue?["title"]?.stringValue }
+            #expect(titles == ["Urgent"], "only what was completed today, and nothing still open")
+
+            let lookup = try await service.searchReminders(Arguments(["reminder_id": .string(urgentID)]))
+            #expect(lookup.objectValue?["count"]?.intValue == 1)
+        }
+    }
+
     @Test("Bad input is refused with a message that names the problem")
     func errorMessages() async throws {
         let service = RemindersService()
@@ -427,6 +461,63 @@ struct LiveCalendarTests {
 
         _ = try await service.cancelEvent(Arguments(["event_id": .string(id), "span": .string("all_events")]))
         #expect(try await occurrences().isEmpty, "all_events removes the whole series")
+    }
+
+    @Test("A scratch calendar is created, recoloured, checked for conflicts and deleted")
+    func calendarLifecycle() async throws {
+        let service = CalendarService()
+        let name = "MacBridge Calendar Probe \(UUID().uuidString.prefix(8))"
+        let created = try await service.createCalendar(Arguments([
+            "title": .string(name), "color": .string("teal"),
+        ]))
+        #expect(created.objectValue?["calendar"]?.objectValue?["color"]?.stringValue == "#30B0C7")
+
+        do {
+            let renamed = name + " 2"
+            let updated = try await service.updateCalendar(Arguments([
+                "calendar": .string(name), "title": .string(renamed), "color": .string("#112233"),
+            ]))
+            #expect(updated.objectValue?["renamed_from"]?.stringValue == name)
+            #expect(updated.objectValue?["calendar"]?.objectValue?["color"]?.stringValue == "#112233")
+
+            let day = DateParsing.dateOnly.string(
+                from: Calendar.current.date(byAdding: .day, value: 600, to: Date())!)
+            let event = try await service.createEvent(Arguments([
+                "title": .string("Probe"), "calendar": .string(renamed),
+                "start": .string("\(day)T10:00:00"), "duration_minutes": .int(60),
+            ]))
+            let eventID = try #require(event.objectValue?["event"]?.objectValue?["id"]?.stringValue)
+
+            let clash = try await service.checkConflicts(Arguments([
+                "start": .string("\(day)T10:30:00"), "duration_minutes": .int(30), "calendars": .string(renamed),
+            ]))
+            #expect(clash.objectValue?["conflict"]?.boolValue == true)
+
+            let backToBack = try await service.checkConflicts(Arguments([
+                "start": .string("\(day)T11:00:00"), "duration_minutes": .int(30), "calendars": .string(renamed),
+            ]))
+            #expect(backToBack.objectValue?["conflict"]?.boolValue == false, "back to back is not a clash")
+
+            // No length given: the 60-minute default create_event also uses, so a
+            // 9:30 check sees the 10:00 event it would run into.
+            let defaultLength = try await service.checkConflicts(Arguments([
+                "start": .string("\(day)T09:30:00"), "calendars": .string(renamed),
+            ]))
+            #expect(defaultLength.objectValue?["conflict"]?.boolValue == true)
+
+            let ignoring = try await service.checkConflicts(Arguments([
+                "start": .string("\(day)T10:30:00"), "duration_minutes": .int(30), "calendars": .string(renamed),
+                "ignore_event_id": .string(eventID),
+            ]))
+            #expect(ignoring.objectValue?["conflict"]?.boolValue == false)
+
+            let deleted = try await service.deleteCalendar(Arguments(["calendar": .string(renamed)]))
+            #expect(deleted.objectValue?["deleted"]?.boolValue == true)
+        } catch {
+            _ = try? await service.deleteCalendar(Arguments(["calendar": .string(name)]))
+            _ = try? await service.deleteCalendar(Arguments(["calendar": .string(name + " 2")]))
+            throw error
+        }
     }
 
     @Test("Free/busy search returns slots inside the requested working hours")

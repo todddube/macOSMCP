@@ -36,9 +36,12 @@ enum RemindersTools {
                 description: """
                     Read reminders with any combination of filters. This one tool covers every read: \
                     all reminders on a list (pass list), a text search (pass query), what is late \
-                    (pass overdue: true), what is coming up (pass due_within_days), and the full detail \
-                    of one item (pass reminder_id). \
-                    Completed reminders are excluded unless include_completed is true. \
+                    (pass overdue: true), what is coming up (pass due_within_days), what got done in a \
+                    period (pass completed_after and/or completed_before; e.g. "what did I finish this \
+                    week"), urgent items (pass priority: "high", or sort_by: "priority"), and the full \
+                    detail of one item, alerts included (pass reminder_id). \
+                    Completed reminders are excluded unless include_completed is true or a completed_ \
+                    window is given. \
                     Every reminder includes an "id" required by the update, complete and delete tools.
                     """,
                 inputSchema: Schema.object(properties: [
@@ -51,6 +54,10 @@ enum RemindersTools {
                     "due_after": Schema.string("Only reminders due at or after this point. \(Schema.dateFormats)"),
                     "has_due_date": Schema.boolean("True for only dated reminders, false for only undated ones."),
                     "include_completed": Schema.boolean("Include reminders already completed.", default: false),
+                    "completed_after": Schema.string("Only reminders completed at or after this point; returns completed reminders only. \(Schema.dateFormats)"),
+                    "completed_before": Schema.string("Only reminders completed at or before this point; returns completed reminders only. \(Schema.dateFormats)"),
+                    "priority": Schema.stringList("Only reminders at these priority levels: high, medium, low or none."),
+                    "sort_by": Schema.string("Order of results. Default due (soonest first), or completed (newest first) when a completed_ window is given.", options: ["due", "priority", "completed"]),
                     "limit": Schema.integer("Maximum reminders to return.", default: 50, minimum: 1, maximum: 500),
                     "offset": Schema.integer("Skip this many results, for paging.", default: 0, minimum: 0),
                 ]),
@@ -170,6 +177,7 @@ enum RemindersTools {
                     properties: [
                         "title": Schema.string("The list name."),
                         "source": Schema.string("Account to create it in, e.g. iCloud. Omit for the default account."),
+                        "color": Schema.string(Schema.colorHelp),
                     ],
                     required: ["title"]
                 ),
@@ -179,16 +187,17 @@ enum RemindersTools {
             Tool(
                 name: "reminders_update_list",
                 description: """
-                    Rename a reminder list. This changes only the name — the reminders on it are \
-                    untouched, and their ids stay valid. To move reminders between lists use \
+                    Rename or recolour a reminder list. The reminders on it are untouched, and their \
+                    ids stay valid. Pass title, color, or both. To move reminders between lists use \
                     reminders_update_reminder with a list argument instead.
                     """,
                 inputSchema: Schema.object(
                     properties: [
-                        "list": Schema.string("The list to rename, by current name or id."),
+                        "list": Schema.string("The list to change, by current name or id."),
                         "title": Schema.string("The new name."),
+                        "color": Schema.string(Schema.colorHelp),
                     ],
-                    required: ["list", "title"]
+                    required: ["list"]
                 ),
                 annotations: .init(readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false)
             ),

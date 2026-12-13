@@ -18,6 +18,60 @@ import MCP
 /// model does not have to distinguish `""` from "not set".
 enum CalendarMapping {
 
+    // MARK: Colours
+
+    /// Named colours a model may pass, matching Calendar's and Reminders' palette.
+    static let namedColors: [String: String] = [
+        "red": "#FF3B30", "orange": "#FF9500", "yellow": "#FFCC00", "green": "#34C759",
+        "blue": "#007AFF", "purple": "#AF52DE", "brown": "#A2845E", "pink": "#FF2D55",
+        "gray": "#8E8E93", "grey": "#8E8E93", "teal": "#30B0C7", "indigo": "#5856D6",
+    ]
+
+    /// A calendar or list colour as `#RRGGBB` in sRGB; nil when it has none.
+    static func hexColor(_ color: CGColor?) -> String? {
+        guard let color,
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let rgb = color.converted(to: space, intent: .defaultIntent, options: nil),
+              let c = rgb.components, c.count >= 3
+        else { return nil }
+        func byte(_ v: CGFloat) -> Int { Int((min(max(v, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(c[0]), byte(c[1]), byte(c[2]))
+    }
+
+    /// The `color` argument, parsed; nil when absent. A value that isn't a string
+    /// is refused rather than ignored.
+    static func colorArgument(_ args: Arguments) throws -> CGColor? {
+        guard args.contains("color") else { return nil }
+        guard let text = args.optionalString("color") else {
+            throw MacBridgeError.invalidArgument(name: "color", reason: "expected a string such as #3366FF or blue")
+        }
+        return try parseColor(text)
+    }
+
+    /// The colour names, for messages and the schema, without the "grey" alias.
+    static var colorNames: [String] { namedColors.keys.filter { $0 != "grey" }.sorted() }
+
+    /// A colour from `#RRGGBB`, `RRGGBB` or a name in ``namedColors``.
+    static func parseColor(_ text: String) throws -> CGColor {
+        let trimmed = text.trimmingCharacters(in: .whitespaces).lowercased()
+        let hex = (namedColors[trimmed] ?? trimmed).replacingOccurrences(of: "#", with: "")
+        guard hex.count == 6, let value = UInt32(hex, radix: 16),
+              let space = CGColorSpace(name: CGColorSpace.sRGB)
+        else {
+            throw MacBridgeError.invalidArgument(
+                name: "color",
+                reason: "expected #RRGGBB or one of \(colorNames.joined(separator: ", "))"
+            )
+        }
+        let components: [CGFloat] = [
+            CGFloat((value >> 16) & 0xFF) / 255, CGFloat((value >> 8) & 0xFF) / 255, CGFloat(value & 0xFF) / 255, 1,
+        ]
+        guard let color = CGColor(colorSpace: space, components: components) else {
+            throw MacBridgeError.invalidArgument(name: "color", reason: "could not make a colour from \(text)")
+        }
+        return color
+    }
+
     /// One calendar for `calendar_list_calendars`.
     static func calendar(_ cal: EKCalendar) -> Value {
         var out: [String: Value] = [
@@ -28,6 +82,7 @@ enum CalendarMapping {
         ]
         if let source = cal.source?.title { out["source"] = .string(source) }
         if cal.isSubscribed { out["subscribed"] = .bool(true) }
+        if let color = hexColor(cal.cgColor) { out["color"] = .string(color) }
         return .object(out)
     }
 

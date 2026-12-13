@@ -22,11 +22,12 @@ import MCP
 /// `Value` before returning — so the actor boundary is the whole safety story.
 public actor CalendarService {
 
-    private let store = EKEventStore()
+    /// Internal, not private, so the extension in CalendarManagement.swift can reach it.
+    let store = EKEventStore()
     private let domain = EventKitDomain.calendar
 
     /// EventKit refuses `predicateForEvents` spans beyond four years.
-    private static let maxSpanDays = 365 * 4
+    static let maxSpanDays = 365 * 4
 
     /// Upper bound for any minute-valued argument — one non-leap year. Exists to
     /// keep `minutes * 60` from overflowing, not because anyone needs the range.
@@ -40,13 +41,15 @@ public actor CalendarService {
     /// called repeatedly at the start of a conversation.
     /// The default title is cached with the list: returning it on a miss but not on
     /// a hit made two identical calls seconds apart answer with different shapes.
-    private var calendarCache: (stamp: Date, calendars: [Value], defaultTitle: Value)?
+    var calendarCache: (stamp: Date, calendars: [Value], defaultTitle: Value)?
     private static let cacheTTL: TimeInterval = 30
 
     /// Creates a service with its own `EKEventStore`; access is requested on first use.
     public init() {}
 
-    private func ensureAccess(timeout: TimeInterval = EventKitAuthorization.requestTimeout) async throws {
+    /// Throws unless Calendar full access is granted, prompting on first use.
+    /// Internal so the extension in CalendarManagement.swift can call it.
+    func ensureAccess(timeout: TimeInterval = EventKitAuthorization.requestTimeout) async throws {
         try await EventKitAuthorization.ensureAccess(to: domain, store: store, timeout: timeout)
     }
 
@@ -83,7 +86,7 @@ public actor CalendarService {
     // MARK: - calendar_search_events
 
     /// `calendar_search_events`: events in a date range, optionally filtered by
-    /// calendar, text and all-day, sorted by start and capped at `limit`.
+    /// calendar, text and all-day, sorted by start and paged by `offset` and `limit`.
     public func searchEvents(_ args: Arguments) async throws -> Value {
         try await ensureAccess()
 
@@ -150,24 +153,34 @@ public actor CalendarService {
             events = events.filter { !$0.isAllDay }
         }
 
-        events.sort { ($0.startDate ?? .distantPast) < ($1.startDate ?? .distantPast) }
+        // Ties broken by title, then id, then occurrence, so paging with offset
+        // never skips or repeats an event that shares its start with another.
+        events.sort { lhs, rhs in
+            let l = lhs.startDate ?? .distantPast, r = rhs.startDate ?? .distantPast
+            if l != r { return l < r }
+            let lt = lhs.title ?? "", rt = rhs.title ?? ""
+            if lt != rt { return lt.localizedCaseInsensitiveCompare(rt) == .orderedAscending }
+            let li = lhs.eventIdentifier ?? "", ri = rhs.eventIdentifier ?? ""
+            if li != ri { return li < ri }
+            return (lhs.occurrenceDate ?? .distantPast) < (rhs.occurrenceDate ?? .distantPast)
+        }
 
         let limit = try args.int("limit", default: 50, in: 1...500)
+        let offset = try args.int("offset", default: 0, in: 0...100_000)
         let total = events.count
-        let page = Array(events.prefix(limit))
+        let page = Array(events.dropFirst(offset).prefix(limit))
 
         var out: [String: Value] = [
             "events": .array(page.map(mapEvent)),
             "count": .int(page.count),
             "start": .string(DateParsing.offsetDateTime.string(from: start)),
             "end": .string(DateParsing.offsetDateTime.string(from: end)),
+            "total_matched": .int(total),
         ]
         if let query = args.optionalString("query") { out["query"] = .string(query) }
         if names != nil { out["calendars_searched"] = .array(calendars.map { .string($0.title) }) }
-        if total > page.count {
-            out["truncated"] = .bool(true)
-            out["total_matched"] = .int(total)
-        }
+        if offset > 0 { out["offset"] = .int(offset) }
+        if offset + page.count < total { out["truncated"] = .bool(true) }
         if let spanWarning { out["warning"] = .string(spanWarning) }
         return .object(out)
     }
@@ -177,7 +190,13 @@ public actor CalendarService {
         if event.title?.lowercased().contains(needle) == true { return true }
         if event.location?.lowercased().contains(needle) == true { return true }
         if event.notes?.lowercased().contains(needle) == true { return true }
-        return false
+        // "Meetings with Sarah": attendee and organizer names and addresses.
+        let people = (event.attendees ?? []) + [event.organizer].compactMap { $0 }
+        return people.contains { person in
+            person.name?.lowercased().contains(needle) == true
+                // The address without its "mailto:", or "mail" would match everyone.
+                || (person.url as NSURL).resourceSpecifier?.lowercased().contains(needle) == true
+        }
     }
 
     // MARK: - calendar_create_event
@@ -664,27 +683,12 @@ public actor CalendarService {
         // calendar holds real meetings. Left in when asked for, or when the
         // calendars are named.
         let skipBackground = try names == nil && !args.bool("include_subscribed", default: false)
-        var ignored: Set<String> = []
-
-        // Busy = anything not explicitly marked free. All-day events block their
-        // whole span, which is what a model should assume when offering times.
-        var busy: [DateInterval] = []
-        if !calendars.isEmpty {
-            let predicate = store.predicateForEvents(withStart: searchStart, end: searchEnd, calendars: calendars)
-            for event in store.events(matching: predicate) {
-                guard event.availability != .free, event.status != .canceled else { continue }
-                // An invitation the user declined stays in the store but isn't
-                // time they'll spend; counting it hid real free slots.
-                if event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined { continue }
-                // After the free check, so the note names only calendars that
-                // would otherwise have blocked time.
-                if skipBackground, let calendar = event.calendar, Self.isBackground(event, in: calendar) {
-                    ignored.insert(calendar.title)
-                    continue
-                }
-                guard let s = event.startDate, let e = event.endDate, e > s else { continue }
-                busy.append(DateInterval(start: s, end: e))
-            }
+        let (blocking, ignored) = blockingEvents(
+            from: searchStart, to: searchEnd, in: calendars, skipBackground: skipBackground
+        )
+        let busy = blocking.compactMap { event -> DateInterval? in
+            guard let s = event.startDate, let e = event.endDate, e > s else { return nil }
+            return DateInterval(start: s, end: e)
         }
 
         let searchRange = DateInterval(start: searchStart, end: searchEnd)
@@ -724,6 +728,40 @@ public actor CalendarService {
             )
         }
         return .object(out)
+    }
+
+    /// The events that make the user busy between `start` and `end`, shared by
+    /// `calendar_find_available_times` and `calendar_check_conflicts` so the two
+    /// never disagree about what counts.
+    ///
+    /// Busy is anything not marked free, cancelled or declined. All-day events
+    /// block their whole span. With `skipBackground`, birthdays and all-day events
+    /// on subscribed calendars are left out, and their calendars are returned in
+    /// `ignored` so the result can say so. `excludedID` is matched against both
+    /// identifiers, so it drops every occurrence of a repeating event in the range.
+    func blockingEvents(
+        from start: Date, to end: Date, in calendars: [EKCalendar], skipBackground: Bool,
+        excluding excludedID: String? = nil
+    ) -> (events: [EKEvent], ignored: Set<String>) {
+        guard !calendars.isEmpty, end > start else { return ([], []) }
+        var ignored: Set<String> = []
+        var blocking: [EKEvent] = []
+        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: calendars)
+        for event in store.events(matching: predicate) {
+            guard event.availability != .free, event.status != .canceled else { continue }
+            if let excludedID, event.eventIdentifier == excludedID || event.calendarItemIdentifier == excludedID { continue }
+            // An invitation the user declined stays in the store but isn't
+            // time they'll spend; counting it hid real free slots.
+            if event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined { continue }
+            // After the free check, so the note names only calendars that
+            // would otherwise have blocked time.
+            if skipBackground, let calendar = event.calendar, Self.isBackground(event, in: calendar) {
+                ignored.insert(calendar.title)
+                continue
+            }
+            blocking.append(event)
+        }
+        return (blocking, ignored)
     }
 
     /// Something that happens *around* the user rather than to them, so doesn't

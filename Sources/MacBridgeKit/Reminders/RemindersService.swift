@@ -89,7 +89,33 @@ public actor RemindersService {
         try await ensureAccess()
 
         let now = Date()
-        let includeCompleted = try args.bool("include_completed", default: false)
+
+        // An explicit id is one lookup, not a filter over the whole store, and it
+        // returns the alert details a list row leaves out.
+        if let id = args.optionalString("reminder_id") {
+            guard let match = store.calendarItem(withIdentifier: id) as? EKReminder else {
+                throw MacBridgeError.notFound(kind: "reminder", identifier: id)
+            }
+            return .object([
+                "reminders": .array([ReminderMapping.reminder(match, now: now, details: true)]),
+                "count": .int(1),
+            ])
+        }
+
+        // A completion window means "what got done": completed reminders only,
+        // fetched by EventKit's own completion-date predicate.
+        let completedAfter = try args.optionalDate("completed_after")
+        let completedBefore = try args.optionalDate("completed_before")
+        let completedWindow = completedAfter != nil || completedBefore != nil
+        let includeCompleted = try completedWindow || args.bool("include_completed", default: false)
+        let priorityFilter = try Self.parsePriorityFilter(args)
+        let sortBy = try args.optionalString("sort_by").map { raw -> String in
+            let value = raw.lowercased()
+            guard ["due", "priority", "completed"].contains(value) else {
+                throw MacBridgeError.invalidArgument(name: "sort_by", reason: "expected due, priority or completed")
+            }
+            return value
+        } ?? (completedWindow ? "completed" : "due")
 
         let names = args.optionalStringArray("lists") ?? args.optionalStringArray("list")
         let calendars = try CalendarResolution.resolveSubset(
@@ -102,27 +128,27 @@ public actor RemindersService {
                             "warning": .string("No reminder lists available to search.")])
         }
 
-        let predicate = includeCompleted
-            ? store.predicateForReminders(in: calendars)
-            : store.predicateForIncompleteReminders(
+        let predicate: NSPredicate
+        if completedWindow {
+            // Date-only bounds cover whole days: after = from the start of that day,
+            // before = through its end.
+            let start = completedAfter.map { $0.hasTime ? $0.date : Calendar.current.startOfDay(for: $0.date) }
+            let end = completedBefore.map { $0.hasTime ? $0.date : DateParsing.endOfDay($0.date) }
+            if let start, let end, start > end {
+                throw MacBridgeError.invalidArgument(name: "completed_after", reason: "must be before completed_before")
+            }
+            predicate = store.predicateForCompletedReminders(
+                withCompletionDateStarting: start, ending: end, calendars: calendars
+            )
+        } else if includeCompleted {
+            predicate = store.predicateForReminders(in: calendars)
+        } else {
+            predicate = store.predicateForIncompleteReminders(
                 withDueDateStarting: nil, ending: nil, calendars: calendars
             )
+        }
 
         var reminders = await fetch(predicate)
-
-        // An explicit id lookup short-circuits every other filter — this is the
-        // get_reminder_detail path.
-        if let id = args.optionalString("reminder_id") {
-            guard let match = reminders.first(where: { $0.calendarItemIdentifier == id })
-                ?? store.calendarItem(withIdentifier: id) as? EKReminder
-            else {
-                throw MacBridgeError.notFound(kind: "reminder", identifier: id)
-            }
-            return .object([
-                "reminders": .array([ReminderMapping.reminder(match, now: now)]),
-                "count": .int(1),
-            ])
-        }
 
         if let query = args.optionalString("query") {
             let needle = query.lowercased()
@@ -157,9 +183,27 @@ public actor RemindersService {
             reminders = reminders.filter { dueDate($0).map { $0 <= horizon } ?? false }
         }
 
-        // Undated reminders sort last rather than first: "what's next" should not
-        // open with everything that has no date.
+        if let priorityFilter {
+            reminders = reminders.filter { priorityFilter.contains(ReminderMapping.priorityLabel($0.priority)) }
+        }
+
         reminders.sort { lhs, rhs in
+            switch sortBy {
+            case "priority":
+                // Most urgent first; no priority (0) after low (9).
+                let l = lhs.priority == 0 ? 10 : lhs.priority
+                let r = rhs.priority == 0 ? 10 : rhs.priority
+                if l != r { return l < r }
+            case "completed":
+                // Most recently finished first.
+                let l = lhs.completionDate ?? .distantPast
+                let r = rhs.completionDate ?? .distantPast
+                if l != r { return l > r }
+            default:
+                break
+            }
+            // Undated reminders sort last rather than first: "what's next" should
+            // not open with everything that has no date.
             let l = dueDate(lhs) ?? .distantFuture
             let r = dueDate(rhs) ?? .distantFuture
             if l != r { return l < r }
@@ -181,6 +225,18 @@ public actor RemindersService {
         if names != nil { out["lists_searched"] = .array(calendars.map { .string($0.title) }) }
         if offset + page.count < total { out["truncated"] = .bool(true) }
         return .object(out)
+    }
+
+    /// The `priority` filter: one level or several, as the labels
+    /// ``ReminderMapping/priorityLabel(_:)`` returns. Nil when not given.
+    static func parsePriorityFilter(_ args: Arguments) throws -> Set<String>? {
+        guard let raw = args.optionalStringArray("priority"), !raw.isEmpty else { return nil }
+        let allowed: Set<String> = ["high", "medium", "low", "none"]
+        let levels = Set(raw.map { $0.lowercased() == "med" ? "medium" : $0.lowercased() })
+        guard levels.isSubset(of: allowed) else {
+            throw MacBridgeError.invalidArgument(name: "priority", reason: "expected high, medium, low or none")
+        }
+        return levels
     }
 
     private func dueDate(_ reminder: EKReminder) -> Date? {
@@ -403,6 +459,9 @@ public actor RemindersService {
         let title = try args.requiredString("title")
         let calendar = EKCalendar(for: .reminder, eventStore: store)
         calendar.title = title
+        if let color = try CalendarMapping.colorArgument(args) {
+            calendar.cgColor = color
+        }
 
         // A new calendar must be attached to a source that accepts reminders.
         // Preferring the default list's source puts it where the existing lists
@@ -437,26 +496,33 @@ public actor RemindersService {
 
     // MARK: - reminders_update_list
 
-    /// `reminders_update_list`: renames a list.
+    /// `reminders_update_list`: renames or recolours a list.
     public func updateList(_ args: Arguments) async throws -> Value {
         try await ensureAccess()
 
         let calendar = try fetchList(args)
-        let newTitle = try args.requiredString("title")
+        let newTitle = args.optionalString("title")
+        let newColor = try CalendarMapping.colorArgument(args)
+        guard newTitle != nil || newColor != nil else {
+            throw MacBridgeError.invalidArgument(name: "title", reason: "pass title, color, or both")
+        }
         let oldTitle = calendar.title
-        calendar.title = newTitle
+        if let newTitle { calendar.title = newTitle }
+        if let newColor { calendar.cgColor = newColor }
 
         do {
             try store.saveCalendar(calendar, commit: true)
         } catch {
+            calendar.reset()
             throw MacBridgeError.saveFailed(underlying: error.localizedDescription)
         }
 
-        return .object([
+        var out: [String: Value] = [
             "updated": .bool(true),
-            "renamed_from": .string(oldTitle),
             "list": ReminderMapping.list(calendar),
-        ])
+        ]
+        if newTitle != nil, oldTitle != calendar.title { out["renamed_from"] = .string(oldTitle) }
+        return .object(out)
     }
 
     // MARK: - reminders_delete_list

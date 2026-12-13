@@ -95,6 +95,10 @@ public enum Schema {
 
     // MARK: Reused fragments
 
+    /// The colour blurb for calendars and lists.
+    static let colorHelp =
+        "Colour as #RRGGBB, or one of: \(CalendarMapping.colorNames.joined(separator: ", "))."
+
     /// The date format blurb, repeated so each parameter is self-documenting
     /// without the model having to read the server instructions.
     public static let dateFormats =
