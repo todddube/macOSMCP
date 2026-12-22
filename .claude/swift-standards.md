@@ -4,7 +4,7 @@ These rules apply on top of the global baseline in `~/.claude/swift-standards.md
 Where the two disagree, this file wins. The `swift-code-reviewer` agent keeps the
 "Platform baseline" current.
 
-Last verified: 2026-11-20
+Last verified: 2026-12-22
 
 ## Platform baseline
 

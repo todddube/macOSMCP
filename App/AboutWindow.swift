@@ -149,7 +149,7 @@ struct AboutView: View {
         .font(.callout)
     }
 
-    /// "Version 0.9.5". The build number and its one date go on the line under it
+    /// "Version 0.9.6". The build number and its one date go on the line under it
     /// (``BuildInfo/displayLine``), so no screen shows two different dates. Shared
     /// with the right-click menu and the splash screen so all show the same thing.
     static var versionText: String {

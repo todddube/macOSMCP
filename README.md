@@ -6,7 +6,7 @@
 ![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey.svg)
 ![Swift](https://img.shields.io/badge/Swift-6-orange.svg)
 
-**v0.9.5** (2026-12-13) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
+**v0.9.6** (2026-12-22) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
 and write access to your **Calendar** and **Reminders**, through EventKit, entirely on your Mac.
 
 Swift package + Xcode app. No Python, no Node, and no network use except **Check for Updates…**,
@@ -174,7 +174,7 @@ MacBridge does nothing on its own — a client has to be told to run `macbridge 
 panel states where you are:
 
 ```
-  ● MacBridge 0.9.5                          22 tools
+  ● MacBridge 0.9.6                          22 tools
     Listening — 12 calls, 1 failed
 
   ✎ Read & write                                [ ●○ ]
@@ -388,6 +388,13 @@ Copyright © 2026 Todd Dube. Released under the [MIT License](LICENSE): free to 
 and distribute, with no warranty. Every source file carries the copyright notice in its header.
 
 ## Version history
+
+**0.9.6** · 2026-12-22 — A bolder menu-bar icon in Read & write.
+The bridge is drawn 1.5× heavier while clients may make changes, so the orange no longer
+disappears into a translucent bar. The pencil badge now matches the bridge's orange (the deeper
+one on a light bar, for contrast), the client dots are slightly smaller so they don't outweigh
+the bridge, and the red "needs attention" disc scales with the thicker deck. Read-only and the
+panel look as before.
 
 **0.9.5** · 2026-12-13 — See and switch what clients may do; calendars, conflicts and build numbers.
 Renumbered: MacBridge now counts up to 1.0 from here. The 1.9.0 and 1.8.0 entries below were

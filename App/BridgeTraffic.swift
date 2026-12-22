@@ -262,6 +262,7 @@ final class BridgeTraffic: ObservableObject {
                 // The alert disc is orange too; on an orange bridge it would vanish,
                 // and "not listening" is the state that most needs seeing.
                 palette.alertBadge = NSColor.systemRed.cgColor
+                palette.weight = 1.5
             }
             BridgeRenderer.draw(
                 cg, in: rect, snapshot: snapshot,
@@ -334,7 +335,7 @@ enum BridgeRenderer {
     /// What the menu-bar icon's corner badge says about ``AccessPolicy/readOnly``.
     enum AccessBadge: Equatable, Sendable {
         /// Clients may add, change and delete: the bridge in orange, the write cars'
-        /// colour, with a white pencil on an orange disc.
+        /// colour, drawn heavier, with a white pencil on a disc of the same orange.
         case readWrite
         /// Read-only: a lock in the structure colour.
         case readOnly
@@ -363,6 +364,9 @@ enum BridgeRenderer {
         /// say connected (filled) or not (absent); in practice the template is only
         /// drawn when there are no dots.
         var colouredDots: Bool
+        /// Multiplies the structure's line widths. Read & write thickens the bridge so
+        /// the orange holds its own against the client dots and a translucent bar.
+        var weight: CGFloat = 1
 
         /// The menu bar: the whole bridge in the menu bar's text colour, so it reads
         /// white on a dark bar and black on a light one, with the cars, client dots
@@ -455,7 +459,7 @@ enum BridgeRenderer {
         _ cg: CGContext, in rect: CGRect, access: AccessBadge, palette: Palette
     ) {
         let s = min(rect.width, rect.height)
-        let r = s * 0.19
+        let r = s * 0.2
         let c = CGPoint(x: rect.maxX - r, y: rect.maxY - r)
 
         cg.saveGState()
@@ -486,9 +490,10 @@ enum BridgeRenderer {
             cg.strokePath()
 
         case .readWrite:
-            // A solid orange disc with a white pencil: a badge, not just a glyph,
-            // so it still stands out against the orange bridge behind it.
-            fillCircle(cg, at: c, radius: r, color: palette.write)
+            // A solid disc in the bridge's own orange (the deeper one on a light bar,
+            // where white on systemOrange is too faint) with a white pencil: a badge,
+            // not just a glyph, so it stands out against the bridge behind it.
+            fillCircle(cg, at: c, radius: r, color: palette.structure)
             // A pencil leaning right, tip at the bottom left: shaft, then point.
             cg.translateBy(x: c.x, y: c.y)
             cg.rotate(by: -.pi / 4)
@@ -505,8 +510,8 @@ enum BridgeRenderer {
 
     // MARK: Client dots
 
-    private static let dotDiameter: CGFloat = 4
-    private static let dotGap: CGFloat = 4
+    private static let dotDiameter: CGFloat = 3.5
+    private static let dotGap: CGFloat = 3.5
 
     /// One dot per client, centred along the bottom edge below the deck. Green is
     /// connected or on standby, yellow needs a look, red can't serve calls; a client
@@ -542,7 +547,7 @@ enum BridgeRenderer {
         cg.setLineCap(.round)
         cg.setLineJoin(.round)
 
-        cg.setLineWidth(g.stroke * 0.9)
+        cg.setLineWidth(g.stroke * 0.9 * palette.weight)
         for (endX, towerX) in [(g.box.minX, g.towerLeftX), (g.box.maxX, g.towerRightX)] {
             cg.move(to: CGPoint(x: endX, y: g.deckY))
             cg.addQuadCurve(
@@ -556,14 +561,14 @@ enum BridgeRenderer {
                         control: CGPoint(x: g.box.midX, y: g.controlY))
         cg.strokePath()
 
-        cg.setLineWidth(g.stroke)
+        cg.setLineWidth(g.stroke * palette.weight)
         for x in [g.towerLeftX, g.towerRightX] {
             cg.move(to: CGPoint(x: x, y: g.deckY))
             cg.addLine(to: CGPoint(x: x, y: g.towerTop))
             cg.strokePath()
         }
 
-        cg.setLineWidth(g.stroke * 1.2)
+        cg.setLineWidth(g.stroke * 1.2 * palette.weight)
         cg.move(to: CGPoint(x: g.box.minX, y: g.deckY))
         cg.addLine(to: CGPoint(x: g.box.maxX, y: g.deckY))
         cg.strokePath()
@@ -573,12 +578,15 @@ enum BridgeRenderer {
         }
 
         if alert {
+            // Scaled with the deck's weight, so the gap and disc keep their proportion
+            // to a thicker deck.
+            let k = g.stroke * palette.weight
             cg.setBlendMode(.clear)
-            cg.fill(CGRect(x: g.box.midX - g.stroke * 1.3, y: g.deckY - g.stroke * 1.4,
-                           width: g.stroke * 2.6, height: g.stroke * 2.8))
+            cg.fill(CGRect(x: g.box.midX - k * 1.3, y: g.deckY - k * 1.4,
+                           width: k * 2.6, height: k * 2.8))
             cg.setBlendMode(.normal)
             if let badge = palette.alertBadge {
-                fillCircle(cg, at: CGPoint(x: g.box.midX, y: g.deckY), radius: g.stroke * 1.1, color: badge)
+                fillCircle(cg, at: CGPoint(x: g.box.midX, y: g.deckY), radius: k * 1.1, color: badge)
             }
         }
     }

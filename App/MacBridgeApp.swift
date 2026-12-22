@@ -88,9 +88,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// The menu-bar icon, in its own view so it can observe and react to state.
 ///
 /// Custom artwork rather than an SF Symbol: no stock symbol says "bridge", and the
-/// glyph should match the app icon. It is drawn by `BridgeRenderer`, in the menu
-/// bar's own text colour, with a coloured dot per client and a corner badge for
-/// the access policy (orange pencil: clients may write; lock: Read-only). Only a
+/// glyph should match the app icon. It is drawn by `BridgeRenderer` with a coloured
+/// dot per client and a corner badge for the access policy: in Read-only, the bar's
+/// own text colour with a lock; in Read & write, a heavier orange bridge with a white
+/// pencil on an orange disc. Only a
 /// Read-only installation with no clients is a template image the system tints.
 /// While calls are in flight the frames animate cars crossing the span; once the
 /// bridge is quiet the clock stops and nothing redraws.
