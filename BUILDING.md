@@ -313,7 +313,8 @@ App/                     the menu-bar app (Xcode target only)
   ConfirmationPrompt.swift  the floating prompt before a delete or a repeat change
   ActivityLog.swift      recent calls, in memory only
   StatusItemController.swift  right-click menu and client status dots
-  BridgeTraffic.swift    the live bridge drawing and traffic animation
+  ActivityGraph.swift    the panel's graph of recent calls and top tools
+  BridgeTraffic.swift    the menu-bar icon: the bridge and the calls crossing it
   AboutWindow.swift      About: author, license, third-party credits
   UpdatePrompt.swift     Check for Updates…
   InstallLocation.swift  offers to move a downloaded copy into /Applications

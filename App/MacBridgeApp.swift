@@ -28,8 +28,7 @@ struct MacBridgeApp: App {
     var body: some Scene {
         MenuBarExtra {
             MenuContent(
-                model: delegate.model, log: delegate.model.log, traffic: delegate.model.traffic,
-                settings: delegate.settings
+                model: delegate.model, log: delegate.model.log, settings: delegate.settings
             )
         } label: {
             MenuBarLabel(model: delegate.model, log: delegate.model.log, traffic: delegate.model.traffic,
@@ -101,8 +100,7 @@ struct MenuBarLabel: View {
     /// ObservableObject does not republish through its parent. The client dots
     /// depend on which clients are connected.
     @ObservedObject var log: ActivityLog
-    /// Not observed: it ticks at 30 fps for the panel. ``menuBarClock`` is its
-    /// slower clock for this label.
+    /// Draws the frames; ``menuBarClock`` says when there is a new one.
     let traffic: BridgeTraffic
     @ObservedObject var menuBarClock: MenuBarClock
     /// Keys the image, so a light/dark switch re-renders the label: the idle icon is a

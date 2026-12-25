@@ -31,16 +31,6 @@ final class ActivityLog: ObservableObject {
             if ToolRegistry.isReadOnly(tool) { return .read }
             return .write
         }
-
-        /// How the panel's chart counts a call of this kind.
-        func chartKind(ok: Bool) -> ActivityTimeline.Kind {
-            guard ok else { return .failed }
-            switch self {
-            case .read: return .read
-            case .destructive: return .destructive
-            case .write, .connection: return .write
-            }
-        }
     }
 
     /// One row: a tool call, or a client connecting or leaving.
@@ -98,11 +88,6 @@ final class ActivityLog: ObservableObject {
         let name: String
         let sessions: [ClientIdentity]
         var id: String { name }
-
-        /// "Claude Desktop", or "Claude Desktop · 2 sessions".
-        var title: String {
-            sessions.count > 1 ? "\(name) · \(sessions.count) sessions" : name
-        }
     }
 
     /// Connected clients grouped by name, in order of first connection.
@@ -116,25 +101,12 @@ final class ActivityLog: ObservableObject {
         return order.map { ClientGroup(name: $0, sessions: byName[$0] ?? []) }
     }
 
-    /// The traffic strip's name for the far end: nil with no one connected, the
-    /// client's name for one, otherwise a count of clients and sessions.
-    var trafficLabel: String? {
-        let groups = clientGroups
-        switch groups.count {
-        case 0: return nil
-        case 1: return groups[0].title
-        default:
-            return "\(groups.count) clients"
-                + (clients.count > groups.count ? " · \(clients.count) sessions" : "")
-        }
-    }
-
     /// Tool calls only. Connections are recorded too but must never crowd out the
     /// calls, which are the thing worth seeing.
     var toolCalls: [Entry] { entries.filter { $0.kind != .connection } }
 
     /// The handful shown inline in the menu-bar panel.
-    var recent: [Entry] { Array(toolCalls.prefix(4)) }
+    var recent: [Entry] { Array(toolCalls.prefix(3)) }
 
     // MARK: Recording
 
@@ -154,7 +126,7 @@ final class ActivityLog: ObservableObject {
             detail: detail, summary: summary, duration: duration, kind: kind
         )
 
-        marks.append(ActivityTimeline.Mark(at: entry.at, kind: kind.chartKind(ok: ok)))
+        marks.append(ActivityTimeline.Mark(at: entry.at, tool: tool, ok: ok))
         if let first = marks.first, marks.count > Self.maxMarks || entry.at.timeIntervalSince(first.at) > Self.chartWindow {
             marks.removeAll { entry.at.timeIntervalSince($0.at) > Self.chartWindow }
             marks = Array(marks.suffix(Self.maxMarks))

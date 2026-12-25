@@ -17,23 +17,67 @@ struct ActivityTimelineTests {
 
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
+    private func mark(_ secondsAgo: TimeInterval, _ tool: String, ok: Bool = true) -> ActivityTimeline.Mark {
+        .init(at: now.addingTimeInterval(-secondsAgo), tool: tool, ok: ok)
+    }
+
     @Test("Calls land in their slice, newest last; older and future ones are dropped")
     func slicing() {
-        let marks: [ActivityTimeline.Mark] = [
-            .init(at: now, kind: .read), .init(at: now.addingTimeInterval(-5), kind: .failed),
-            .init(at: now.addingTimeInterval(-59), kind: .write),
-            .init(at: now.addingTimeInterval(-60), kind: .read), .init(at: now.addingTimeInterval(1), kind: .read),
+        let marks = [
+            mark(1, "calendar_search_events"), mark(5, "reminders_create_reminder", ok: false),
+            mark(60, "reminders_create_reminder"),
+            mark(61, "calendar_search_events"), mark(0, "calendar_search_events"),
         ]
-        let slices = ActivityTimeline.slices(of: marks, now: now, window: 60, count: 6)
+        let slices = ActivityTimeline.slices(of: marks, endingAt: now, window: 60, count: 6)
         #expect(slices.map(\.total) == [1, 0, 0, 0, 0, 2])
-        #expect(slices[0].count(.write) == 1)
-        #expect(slices[5].count(.failed) == 1)
+        #expect(slices[0].count(.reminders) == 1)
+        #expect(slices[0].changes == 1)
+        #expect(slices[0].start == now.addingTimeInterval(-60))
+        #expect(slices[5].count(.calendar) == 1)
+        #expect(slices[5].failures == 1)
+        #expect(slices[5].changes == 0, "a failed write changed nothing")
+    }
+
+    @Test("A finished minute keeps its calls as time passes")
+    func finishedMinutesAreStable() {
+        let marks = [mark(0, "calendar_search_events"), mark(30, "calendar_search_events"), mark(70, "reminders_list_lists")]
+        func counts(at date: Date) -> [Date: Int] {
+            let end = ActivityTimeline.endOfMinute(date)
+            #expect(end > date && end.timeIntervalSince(date) <= 60)
+            let slices = ActivityTimeline.slices(of: marks, endingAt: end, window: 900, count: 15)
+            return Dictionary(uniqueKeysWithValues: slices.filter { $0.total > 0 }.map { ($0.start, $0.total) })
+        }
+        let first = counts(at: now)
+        #expect(first.values.reduce(0, +) == 3)
+        for later in [1.0, 25, 59, 61, 200] { #expect(counts(at: now.addingTimeInterval(later)) == first) }
+    }
+
+    @Test("Only a write that can change data is a change, and an unknown tool still counts")
+    func classification() {
+        #expect(!mark(0, "calendar_open_event").isChange)
+        #expect(!mark(0, "contacts_search_contacts").isChange)
+        #expect(mark(0, "calendar_cancel_event").isChange)
+        let slices = ActivityTimeline.slices(of: [mark(1, "mystery", ok: false)], endingAt: now, window: 60, count: 1)
+        #expect(slices[0].count(nil) == 1)
+    }
+
+    @Test("Tools are ranked by calls, ties by name, within the window")
+    func toolRanking() {
+        let tools = ActivityTimeline.tools(in: [
+            mark(1, "reminders_list_lists"), mark(2, "calendar_search_events"),
+            mark(3, "contacts_list_groups"), mark(4, "contacts_list_groups", ok: false),
+            mark(90, "calendar_search_events"),
+        ], endingAt: now, window: 60)
+        #expect(tools.map(\.tool) == ["contacts_list_groups", "calendar_search_events", "reminders_list_lists"])
+        #expect(tools[0].calls == 2)
+        #expect(tools[0].failures == 1)
+        #expect(tools[1].calls == 1)
     }
 
     @Test("Degenerate sizes give nothing rather than trapping")
     func degenerate() {
-        #expect(ActivityTimeline.slices(of: [], now: now, window: 60, count: 0).isEmpty)
-        #expect(ActivityTimeline.slices(of: [], now: now, window: 0, count: 5).isEmpty)
+        #expect(ActivityTimeline.slices(of: [], endingAt: now, window: 60, count: 0).isEmpty)
+        #expect(ActivityTimeline.slices(of: [], endingAt: now, window: 0, count: 5).isEmpty)
     }
 
     @Test("Calls are described in words", arguments: [

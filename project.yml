@@ -44,7 +44,7 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.9.7"
+    MARKETING_VERSION: "0.9.8"
     # The fallback for builds outside `make`: `make app` overrides it with the git
     # commit count, so the build number rises with every commit.
     CURRENT_PROJECT_VERSION: "10"

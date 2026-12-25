@@ -9,7 +9,10 @@ or move them into the README's version history as they ship.
 published; MacBridge now counts up to 1.0. Every green push to main is tagged
 `v0.9.5-build.<n>` and published as a GitHub pre-release; the notarized `v0.9.5`
 release from `make release` / `make publish` will be the first non-pre-release. The repo is public. CI is green on
-`main`, with 371 tests.
+`main`, with 374 tests.
+
+**0.9.8 (2026-12-25)** replaces the panel's bridge with a graph of calls by app, changes, failures
+and top tools.
 
 **0.9.7 (2026-12-25)** adds read-only Contacts, the redesigned panel, `calendar_summarize_time`,
 `reminders_bulk_update`, reminder start dates and early alerts, and change-date filters.
@@ -140,7 +143,7 @@ nor glass buttons:
 - [ ] **Grant** next to Contacts shows the macOS prompt, and the row becomes a tick.
 - [ ] The panel's cards and small text stay readable over a busy wallpaper, in light and dark,
       with the system's glass setting at its clearest.
-- [ ] The app tiles light while a call runs and go out again, also with Reduce Motion on.
+- [ ] The activity graph updates as calls arrive, and pointing at a minute shows its numbers.
 - [ ] The wider menu-bar icon sits well beside its neighbours, and the splash still lands on it.
 - [ ] Ask Claude for a phone number, for upcoming birthdays, and to push overdue reminders to Monday.
 - [ ] A reminder with two early alerts shows both in Reminders.app.

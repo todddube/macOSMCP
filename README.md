@@ -6,7 +6,7 @@
 ![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey.svg)
 ![Swift](https://img.shields.io/badge/Swift-6-orange.svg)
 
-**v0.9.7** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
+**v0.9.8** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
 and write access to your **Calendar** and **Reminders**, and read-only access to your **Contacts**, entirely on your Mac.
 
 Swift package + Xcode app. No Python, no Node, and no network use except **Check for Updates…**,
@@ -26,7 +26,7 @@ when you click it. Requires macOS 14+. Free to use, modify and share under the
                     └─ MacBridgeKit      EventKit and Contacts live here; TCC is granted once, to the app
 ```
 
-<img src="docs/images/panel.png" width="380" align="right" alt="The MacBridge menu-bar panel with sample data: the live bridge, a chart of recent calls, recent activity, clients and Mac access">
+<img src="docs/images/panel.png" width="380" align="right" alt="The MacBridge menu-bar panel with sample data: a graph of recent calls by app, the busiest tools, recent activity, clients and Mac access">
 
 **What it's for:** ask Claude *"what's on my calendar tomorrow?"*, *"move my 3pm to Friday"*,
 *"remind me to call the dentist on Monday at 9"* or *"what's overdue?"*, and it reads and writes
@@ -196,10 +196,12 @@ panel states where you are:
   ● MacBridge                                27 tools
     Listening — 12 calls, 1 failed
 
-  ▣ ─╮      ╭───╮      ╭─  ✦                  the live bridge: each app lights up
-  ▤  ├──●───┴───┴───●──┤   Claude Code        as it's used, calls cross as cars
-  ▢ ─╯                 ╰─
-  · · ▂ · · · ▅ · · ▂ █                       the last 15 minutes
+  Activity                          65 calls in 15 min
+    ▂ ▅ ▃   ▇ ▂ ▃ ▅ ▁ ▇ ▆ ▅ ▃ ▆             bars: calls by app
+    ──────╱╲__╱──╲__╱──────                 line: changes made, ✕ failures
+    ■ Calendars 35  ■ Reminders 24  ■ Contacts 6
+    Search Events      ▇▇▇▇▇▇▇▇▇▇  18       the busiest tools
+    Search Reminders   ▇▇▇▇▇▇▇     12
     Searched events            14 events   2:02 PM
     Updated several reminders  updated 6   2:01 PM
 
@@ -405,6 +407,13 @@ Copyright © 2026 Todd Dube. Released under the [MIT License](LICENSE): free to 
 and distribute, with no warranty. Every source file carries the copyright notice in its header.
 
 ## Version history
+
+**0.9.8** · 2026-12-25 — A graph instead of a bridge in the panel.
+The panel's animated bridge is replaced by a graph of the last 15 minutes: a bar per minute stacked
+by app (Calendar, Reminders, Contacts), a line over it for how many calls changed something, and a
+red ✕ over any minute with a failure. Point at a minute to read its numbers. Below it are the
+busiest tools and the latest calls, in the same colours. The bridge stays in the menu-bar icon, whose
+animation now runs at 10 frames a second and only while a call is crossing.
 
 **0.9.7** · 2026-12-25 — Contacts (read-only), a redesigned panel, bulk reminder changes.
 MacBridge can now look people up in your Contacts: `contacts_search_contacts`,

@@ -2,7 +2,7 @@
 //  MenuContent.swift
 //  MacBridge (app) · MacBridge
 //
-//  The menu-bar panel: live activity, access, clients and permissions.
+//  The menu-bar panel: activity, access, clients and permissions.
 //
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
@@ -19,10 +19,6 @@ struct MenuContent: View {
     /// nested one does not republish through its parent, so watching only `model`
     /// would leave the activity list frozen.
     @ObservedObject var log: ActivityLog
-    /// Not observed: it ticks 30 times a second while busy, and only
-    /// ``BridgeTrafficView`` draws from it. Observing it here re-ran this whole
-    /// panel every frame, open or closed, at about 40% CPU.
-    let traffic: BridgeTraffic
     let settings: SettingsOpener
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -58,7 +54,7 @@ struct MenuContent: View {
             if let other = model.runningCopyMismatch {
                 copyMismatchWarning(other)
             }
-            liveCard
+            activityCard
             accessRow
             clients
             permissions
@@ -410,27 +406,17 @@ struct MenuContent: View {
 
     // MARK: Activity
 
-    /// What is happening and what just happened: calls crossing the bridge, the last
-    /// fifteen minutes as a chart, and the latest few calls in words.
+    /// What clients have been doing: the last fifteen minutes as a graph, the busiest
+    /// tools, and the latest few calls in words.
     ///
     /// A status view, not a log: the durable record is `BridgeLog`'s file, reachable
     /// from Settings.
-    private var liveCard: some View {
+    private var activityCard: some View {
         let rows = log.recent
         return VStack(alignment: .leading, spacing: 10) {
-            BridgeTrafficView(
-                traffic: traffic,
-                alert: !model.state.isListening,
-                client: log.trafficLabel,
-                available: Set(MacDomain.allCases.filter(model.hasAccess))
-            )
-            ActivityChart(log: log)
-
-            if rows.isEmpty {
-                Text("Nothing yet. Ask your assistant what\u{2019}s on your calendar.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
+            ActivityGraph(log: log)
+            if !rows.isEmpty {
+                Divider()
                 VStack(alignment: .leading, spacing: 7) {
                     ForEach(rows) { entry in activityRow(entry) }
                 }
@@ -443,7 +429,7 @@ struct MenuContent: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: entry.ok ? entry.domain?.symbol ?? "circle" : "xmark.circle.fill")
                 .font(.caption)
-                .foregroundStyle(entry.ok ? AnyShapeStyle(entry.kind.tint) : AnyShapeStyle(.red))
+                .foregroundStyle(entry.ok ? AnyShapeStyle(entry.domain?.color ?? .secondary) : AnyShapeStyle(.red))
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
@@ -518,90 +504,6 @@ struct MenuContent: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .textSelection(.enabled)
-        }
-    }
-}
-
-/// The last fifteen minutes of calls as stacked bars, oldest on the left, in the same
-/// colours as the cars: blue reads, orange changes, red deletes and failures.
-private struct ActivityChart: View {
-    @ObservedObject var log: ActivityLog
-
-    private static let bars = 45
-    private static let height: CGFloat = 22
-
-    var body: some View {
-        // Slides along while the panel is open even when nothing is called.
-        TimelineView(.periodic(from: .now, by: 10)) { context in
-            // A call can land after the timeline's own date; never drop the newest.
-            let now = max(context.date, log.marks.last?.at ?? context.date)
-            let slices = ActivityTimeline.slices(
-                of: log.marks, now: now, window: ActivityLog.chartWindow, count: Self.bars)
-            let total = slices.reduce(0) { $0 + $1.total }
-            VStack(spacing: 3) {
-                Canvas { canvas, size in draw(slices, in: canvas, size: size) }
-                    .frame(height: Self.height)
-                HStack {
-                    Text("15 min ago")
-                    Spacer()
-                    Text(total == 0 ? "Quiet" : "\(total) call\(total == 1 ? "" : "s")")
-                    Spacer()
-                    Text("Now")
-                }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Last 15 minutes")
-            .accessibilityValue(total == 1 ? "1 call" : "\(total) calls")
-        }
-    }
-
-    private func draw(_ slices: [ActivityTimeline.Slice], in canvas: GraphicsContext, size: CGSize) {
-        let step = size.width / CGFloat(Self.bars)
-        let width = step * 0.6
-        // At least four calls to the full height, so one call isn't a skyscraper.
-        let peak = CGFloat(max(slices.map(\.total).max() ?? 0, 4))
-        for (index, slice) in slices.enumerated() {
-            let x = CGFloat(index) * step + (step - width) / 2
-            // A quiet slice keeps a dot on the baseline, so the axis is always visible.
-            guard slice.total > 0 else {
-                let dot = CGRect(x: x, y: size.height - 2, width: width, height: 2)
-                canvas.fill(Path(roundedRect: dot, cornerRadius: 1), with: .style(.quaternary))
-                continue
-            }
-            var column = canvas
-            let full = max(CGFloat(slice.total) / peak * size.height, 4)
-            column.clip(to: Path(roundedRect: CGRect(x: x, y: size.height - full, width: width, height: full),
-                                 cornerRadius: width / 3))
-            var y = size.height
-            for kind in ActivityTimeline.Kind.allCases where slice.count(kind) > 0 {
-                let part = full * CGFloat(slice.count(kind)) / CGFloat(slice.total)
-                y -= part
-                column.fill(Path(CGRect(x: x, y: y, width: width, height: part)), with: .color(kind.color))
-            }
-        }
-    }
-}
-
-private extension ActivityTimeline.Kind {
-    var color: Color {
-        switch self {
-        case .read: return .blue
-        case .write: return .orange
-        case .destructive, .failed: return .red
-        }
-    }
-}
-
-private extension ActivityLog.Kind {
-    /// The colour of this kind of call, as its car on the bridge has.
-    var tint: Color {
-        switch self {
-        case .read: return .blue
-        case .write: return .orange
-        case .destructive: return .red
-        case .connection: return .secondary
         }
     }
 }

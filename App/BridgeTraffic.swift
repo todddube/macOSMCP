@@ -2,7 +2,7 @@
 //  BridgeTraffic.swift
 //  MacBridge (app) · MacBridge
 //
-//  Animated traffic across the bridge glyph, for the menu bar and the panel.
+//  The menu-bar icon: the bridge glyph and the calls that cross it.
 //
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
@@ -11,11 +11,8 @@ import AppKit
 import MacBridgeKit
 import SwiftUI
 
-/// The menu-bar label's own clock, ticked by ``BridgeTraffic`` only when the icon has
-/// something new to show.
-///
-/// A separate object because `MenuBarLabel` must not observe `BridgeTraffic`, whose
-/// `now` changes 30 times a second for the panel.
+/// What the menu-bar label observes: ticked by ``BridgeTraffic`` only when the icon
+/// has something new to show.
 @MainActor
 final class MenuBarClock: ObservableObject {
     @Published private(set) var frame = 0
@@ -30,18 +27,12 @@ final class MenuBarClock: ObservableObject {
 /// and a failed one drops through the deck halfway across. A client connecting or
 /// leaving rings the node on the cable.
 ///
-/// Any activity also sets the bridge busy for a while: cars keep zipping both ways
-/// for `linger` seconds after the last call or connection, so a working session
-/// looks alive between calls rather than flashing one car at a time. Those ambient
-/// cars sit under the real ones, which still show kind and failure, and only the
-/// panel draws them; the menu bar shows real calls alone, at a lower frame rate.
-///
-/// The clock only runs while the bridge is busy, so an idle app costs nothing: the
+/// The clock only runs while something is moving, so an idle app costs nothing: the
 /// menu bar then shows one still frame of the bridge with no cars.
 @MainActor
-final class BridgeTraffic: ObservableObject {
+final class BridgeTraffic {
 
-    /// The kind of call a packet represents, which picks its colour in the panel.
+    /// The kind of call a packet represents, which picks its colour and direction.
     enum Flow: Sendable {
         case read
         case write
@@ -53,8 +44,6 @@ final class BridgeTraffic: ObservableObject {
         let start: Date
         let flow: Flow
         let ok: Bool
-        /// Background traffic while busy, not a specific call.
-        var ambient = false
     }
 
     /// Everything one frame needs, copied out so an `NSImage` drawing handler —
@@ -66,49 +55,27 @@ final class BridgeTraffic: ObservableObject {
         var reduceMotion: Bool
     }
 
-    /// Bumped every frame while animating; observing it is what redraws the panel.
-    @Published private(set) var now = Date()
+    /// The time of the current frame.
+    private var now = Date()
     /// Whether the clock is running. Not published: only the menu-bar image reads
     /// it, and ``menuBar`` already redraws that whenever it flips.
     private(set) var isActive = false
 
-    /// What the menu-bar label observes instead of this object. It ticks on one
-    /// frame in `menuBarDivisor`, and only while a real call or a ring is moving.
-    /// Each menu-bar frame costs far more than drawing it: AppKit re-renders the
-    /// status item for every menu bar (each display and Space), which at 30 fps
-    /// measured about 40% CPU.
+    /// Ticks once per frame while a call or a ring is moving. Each frame costs far more
+    /// than drawing it: AppKit re-renders the status item for every menu bar (each
+    /// display and Space), which at 30 fps measured about 40% CPU.
     let menuBar = MenuBarClock()
 
     private var packets: [Packet] = []
     private var pulseStart: Date?
     private var timer: Timer?
-    /// The last call or connection; the bridge stays busy for `linger` after it.
-    private var lastActivity: Date?
-    /// When each domain was last used, for the panel's source tiles.
-    private var lastUse: [MacDomain: Date] = [:]
-    private var lastAmbient: Date = .distantPast
-    private var ambientRightward = false
-    /// Ticks since launch, for picking every `menuBarDivisor`-th frame.
-    private var frameCount = 0
-    /// Whether the last tick had a real car or a ring, so the frame after the last
-    /// one leaves still reaches the menu bar.
-    private var menuBarWasMoving = false
 
     nonisolated static let travelTime: TimeInterval = 0.8
     nonisolated static let pulseTime: TimeInterval = 0.9
     /// Minimum gap between cars, so a burst reads as a convoy rather than one blob.
     private static let spacing: TimeInterval = 0.12
-    /// How long the bridge keeps busy traffic after the last activity. Short: every
-    /// second of it is menu-bar frames, and a chatty client would otherwise keep the
-    /// icon animating without a break.
-    private static let linger: TimeInterval = 2
-    /// The menu bar draws every third panel frame, 10 fps: enough for a car to
-    /// visibly cross in `travelTime`.
-    private static let menuBarDivisor = 3
-    /// How often an ambient car sets off while busy, and the most on the deck at
-    /// once — enough to read as traffic without crowding out the real calls.
-    private static let ambientInterval: TimeInterval = 0.3
-    private static let maxAmbient = 4
+    /// 10 fps: enough for a car to visibly cross in `travelTime`.
+    private static let frameInterval: TimeInterval = 1.0 / 10.0
     /// Beyond this many queued cars the rest are dropped — the log still counts them,
     /// and a two-minute queue of animation would misrepresent what is happening now.
     private static let maxQueued = 8
@@ -120,21 +87,12 @@ final class BridgeTraffic: ObservableObject {
         )
     }
 
-    /// Whether `domain` was used just now, so its tile is lit. As of the last frame,
-    /// so a view that observes this object always draws one consistent moment.
-    func isLit(_ domain: MacDomain) -> Bool {
-        lastUse[domain].map { now.timeIntervalSince($0) < Self.linger } ?? false
-    }
-
     // MARK: Events
 
     /// Queue a packet for a completed call, spaced behind the previous one so a
     /// burst reads as a stream. Dropped when the queue is already full.
-    func send(_ flow: Flow, ok: Bool, domain: MacDomain? = nil) {
+    func send(_ flow: Flow, ok: Bool) {
         let date = Date()
-        if let domain { lastUse[domain] = date }
-        lastActivity = date
-
         guard packets.filter({ $0.start > date }).count < Self.maxQueued else { return }
         let start = max(date, (packets.last?.start ?? .distantPast) + Self.spacing)
         packets.append(Packet(start: start, flow: flow, ok: ok))
@@ -144,7 +102,6 @@ final class BridgeTraffic: ObservableObject {
     /// Ring the node once, for a client connecting or leaving.
     func pulse() {
         pulseStart = Date()
-        lastActivity = pulseStart
         run()
     }
 
@@ -155,7 +112,7 @@ final class BridgeTraffic: ObservableObject {
         if !isActive { isActive = true }
         menuBar.advance()
         guard timer == nil else { return }
-        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: Self.frameInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
         timer.tolerance = 0.01
@@ -170,52 +127,15 @@ final class BridgeTraffic: ObservableObject {
         if let start = pulseStart, date.timeIntervalSince(start) > Self.pulseTime {
             pulseStart = nil
         }
-        spawnAmbient(at: date)
         now = date
-        frameCount += 1
 
-        // Not while busy, even with an empty deck (as under Reduce Motion, which has no
-        // ambient cars): the last frame is the one that puts the tiles out.
-        if packets.isEmpty && pulseStart == nil && !isBusy {
+        if packets.isEmpty && pulseStart == nil {
             timer?.invalidate()
             timer = nil
             isActive = false
-            // The last frame always reaches the menu bar, so it settles on the still bridge.
-            menuBar.advance()
-        } else {
-            let moving = menuBarIsMoving
-            // Every third frame while a real car crosses, and one as the last leaves,
-            // so the bar is redrawn without it.
-            if moving ? frameCount % Self.menuBarDivisor == 0 : menuBarWasMoving {
-                menuBar.advance()
-            }
-            menuBarWasMoving = moving
         }
-    }
-
-    /// Whether the menu bar has anything to animate: a real call crossing or the
-    /// node ringing. Ambient cars only animate the panel; in the menu bar they kept
-    /// the icon redrawing for the whole linger after every call.
-    private var menuBarIsMoving: Bool {
-        pulseStart != nil || packets.contains { !$0.ambient }
-    }
-
-    var isBusy: Bool {
-        guard let lastActivity else { return false }
-        return Date().timeIntervalSince(lastActivity) < Self.linger
-    }
-
-    /// Alternate directions so the bridge reads as two-way traffic. Skipped under
-    /// Reduce Motion, where a constant stream would be exactly what is unwanted.
-    private func spawnAmbient(at date: Date) {
-        guard isBusy,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              date.timeIntervalSince(lastAmbient) >= Self.ambientInterval,
-              packets.filter(\.ambient).count < Self.maxAmbient
-        else { return }
-        lastAmbient = date
-        ambientRightward.toggle()
-        packets.append(Packet(start: date, flow: ambientRightward ? .read : .write, ok: true, ambient: true))
+        // Including the last frame, so the icon settles on the still bridge.
+        menuBar.advance()
     }
 
     // MARK: Rendering
@@ -242,9 +162,7 @@ final class BridgeTraffic: ObservableObject {
     ///   on an orange disc; a lock in Read-only. Read & write needs colour, so only a
     ///   Read-only installation with no clients is a template.
     func menuBarImage(alert: Bool, dots: [ClientHealth.Level], access: BridgeRenderer.AccessBadge) -> NSImage {
-        // Real calls only: ambient cars are for the panel, see `menuBarIsMoving`.
-        var snapshot = snapshot
-        snapshot.packets.removeAll(where: \.ambient)
+        let snapshot = snapshot
         let needsColour = alert || isActive || dots.contains { $0 != .absent } || access == .readWrite
         let image = NSImage(size: BridgeRenderer.menuBarSize, flipped: false) { rect in
             guard let cg = NSGraphicsContext.current?.cgContext else { return false }
@@ -281,8 +199,7 @@ final class BridgeTraffic: ObservableObject {
 ///
 /// The app icon's suspension span (Tools/generate-icons.swift), simplified for 18pt,
 /// so the menu bar and the Dock read as one design. Heights and stroke come from the
-/// rect's height, so a wider rect lengthens the span instead of stretching it — the
-/// panel's strip gets a long road with round cars.
+/// rect's height, so a wider rect lengthens the span instead of stretching it.
 struct BridgeGlyph {
     let box: CGRect
     let stroke: CGFloat
@@ -330,8 +247,7 @@ struct BridgeGlyph {
 
 /// Draws the bridge and its traffic into a CoreGraphics context.
 ///
-/// One renderer for both places, each with its own palette: the menu bar's is tuned
-/// for an 18pt icon on a translucent bar, the panel's for its wider strip.
+/// Tuned for an 18pt icon on a translucent bar.
 enum BridgeRenderer {
 
     /// What the menu-bar icon's corner badge says about ``AccessPolicy/readOnly``.
@@ -351,7 +267,7 @@ enum BridgeRenderer {
     static let menuBarSize = NSSize(width: 25, height: 18)
     private static let badgeOverhang: CGFloat = 4
 
-    /// The colours and options for one destination.
+    /// The colours and options for one kind of menu-bar image.
     struct Palette {
         /// The bridge itself: towers, cables and the deck the cars drive along.
         var structure: CGColor
@@ -361,11 +277,6 @@ enum BridgeRenderer {
         var failed: CGColor
         /// The node and the ring it sends out when a client connects or leaves.
         var accent: CGColor
-        /// The panel always shows the node; the menu bar only while it rings, since at
-        /// 18pt a permanent node only thickens the cable.
-        var showsNode: Bool
-        /// How strongly ambient cars draw, so real calls stand out from the traffic.
-        var ambientAlpha: CGFloat
         /// Fills the gap an alert cuts in the deck; nil leaves the gap empty.
         var alertBadge: CGColor?
         /// Colours the client dots by health. False for the template, which can only
@@ -375,9 +286,6 @@ enum BridgeRenderer {
         /// Multiplies the structure's line widths. Read & write thickens the bridge so
         /// the orange holds its own against the client dots and a translucent bar.
         var weight: CGFloat = 1
-        /// Draws the hangers from cable to deck. Only the panel has the room; at 18pt
-        /// they fill the span in.
-        var showsHangers = false
 
         /// The menu bar: the whole bridge in the menu bar's text colour, so it reads
         /// white on a dark bar and black on a light one, with the cars, client dots
@@ -393,8 +301,6 @@ enum BridgeRenderer {
                 destructive: NSColor.systemRed.cgColor,
                 failed: NSColor.systemRed.cgColor,
                 accent: NSColor.systemGreen.cgColor,
-                showsNode: false,
-                ambientAlpha: 0.6,
                 alertBadge: NSColor.systemOrange.cgColor,
                 colouredDots: true
             )
@@ -410,26 +316,8 @@ enum BridgeRenderer {
                 destructive: NSColor.black.cgColor,
                 failed: NSColor.black.cgColor,
                 accent: NSColor.black.cgColor,
-                showsNode: false,
-                ambientAlpha: 1,
                 alertBadge: nil,
                 colouredDots: false
-            )
-        }
-
-        static var panel: Palette {
-            Palette(
-                structure: NSColor.secondaryLabelColor.cgColor,
-                read: NSColor.systemBlue.cgColor,
-                write: NSColor.systemOrange.cgColor,
-                destructive: NSColor.systemRed.cgColor,
-                failed: NSColor.systemRed.cgColor,
-                accent: NSColor.systemGreen.cgColor,
-                showsNode: true,
-                ambientAlpha: 0.45,
-                alertBadge: nil,
-                colouredDots: true,
-                showsHangers: true
             )
         }
 
@@ -445,11 +333,11 @@ enum BridgeRenderer {
     /// Draw the glyph, its traffic and any pulse for one frame into `cg`.
     static func draw(
         _ cg: CGContext, in rect: CGRect, snapshot: BridgeTraffic.Snapshot,
-        palette: Palette, alert: Bool, dots: [ClientHealth.Level] = [], access: AccessBadge? = nil
+        palette: Palette, alert: Bool, dots: [ClientHealth.Level], access: AccessBadge
     ) {
         // The badge hangs off the bridge's right end, so the span gives up that width.
         var span = rect
-        if access != nil { span.size.width -= badgeOverhang * rect.height / menuBarSize.height }
+        span.size.width -= badgeOverhang * rect.height / menuBarSize.height
         let glyph = BridgeGlyph(in: span)
         cg.saveGState()
         defer { cg.restoreGState() }
@@ -460,9 +348,7 @@ enum BridgeRenderer {
             drawCar(cg, glyph: glyph, packet: packet, snapshot: snapshot, palette: palette)
         }
         drawDots(cg, in: span, levels: dots, palette: palette)
-        if let access {
-            drawAccessBadge(cg, in: rect, access: access, palette: palette)
-        }
+        drawAccessBadge(cg, in: rect, access: access, palette: palette)
     }
 
     // MARK: Access badge
@@ -567,8 +453,6 @@ enum BridgeRenderer {
         cg.setLineCap(.round)
         cg.setLineJoin(.round)
 
-        if palette.showsHangers { drawHangers(cg, glyph: g) }
-
         cg.setLineWidth(g.stroke * 0.9 * palette.weight)
         for (endX, towerX) in [(g.box.minX, g.towerLeftX), (g.box.maxX, g.towerRightX)] {
             cg.move(to: CGPoint(x: endX, y: g.deckY))
@@ -597,10 +481,6 @@ enum BridgeRenderer {
         cg.endTransparencyLayer()
         cg.restoreGState()
 
-        if palette.showsNode {
-            fillCircle(cg, at: g.node, radius: g.stroke * 0.78, color: palette.accent)
-        }
-
         if alert {
             // Scaled with the deck's weight, so the gap and disc keep their proportion
             // to a thicker deck.
@@ -614,24 +494,6 @@ enum BridgeRenderer {
                 fillCircle(cg, at: CGPoint(x: g.box.midX, y: g.deckY + k * 0.9), radius: k * 1.1, color: badge)
             }
         }
-    }
-
-    /// Thin verticals from the main cable down to the deck, evenly spaced.
-    private static func drawHangers(_ cg: CGContext, glyph g: BridgeGlyph) {
-        let spacing = g.stroke * 5
-        let width = g.towerRightX - g.towerLeftX
-        let count = Int(width / spacing)
-        guard count > 1 else { return }
-        cg.setLineWidth(g.stroke * 0.35)
-        for i in 1..<count {
-            let t = CGFloat(i) / CGFloat(count)
-            // The cable's own curve: a quadratic from tower top to tower top.
-            let y = (1 - t) * (1 - t) * g.towerTop + 2 * t * (1 - t) * g.controlY + t * t * g.towerTop
-            let x = g.towerLeftX + width * t
-            cg.move(to: CGPoint(x: x, y: g.deckY))
-            cg.addLine(to: CGPoint(x: x, y: y))
-        }
-        cg.strokePath()
     }
 
     // MARK: Traffic
@@ -660,8 +522,7 @@ enum BridgeRenderer {
         let t = CGFloat(min(elapsed / BridgeTraffic.travelTime, 1))
 
         let rightward = packet.flow == .read
-        var color = packet.ok ? palette.color(for: packet.flow) : palette.failed
-        if packet.ambient { color = color.copy(alpha: palette.ambientAlpha) ?? color }
+        let color = packet.ok ? palette.color(for: packet.flow) : palette.failed
         var r = g.packetRadius * (packet.flow == .destructive ? 1.3 : 1)
 
         // Reduced motion: no driving, just a car that appears mid-span and fades.
@@ -719,94 +580,5 @@ enum BridgeRenderer {
         cg.setFillColor(color)
         cg.fillEllipse(in: CGRect(x: center.x - radius, y: center.y - radius,
                                   width: radius * 2, height: radius * 2))
-    }
-}
-
-/// The panel's live strip: the Mac's apps on the left, whoever is asking on the
-/// right, and calls crossing between them. An app's tile lights while it's in use.
-struct BridgeTrafficView: View {
-    @ObservedObject var traffic: BridgeTraffic
-    let alert: Bool
-    let client: String?
-    /// The domains a client can reach; the others are drawn dimmed.
-    let available: Set<MacDomain>
-
-    var body: some View {
-        HStack(spacing: 10) {
-            VStack(spacing: 4) {
-                ForEach(MacDomain.allCases, id: \.self) { domain in
-                    DomainTile(domain: domain, isLit: traffic.isLit(domain), isAvailable: available.contains(domain))
-                }
-            }
-            Canvas { context, size in
-                context.withCGContext { cg in
-                    // Canvas is y-down; the renderer, like the generator, is y-up.
-                    cg.translateBy(x: 0, y: size.height)
-                    cg.scaleBy(x: 1, y: -1)
-                    BridgeRenderer.draw(
-                        cg, in: CGRect(origin: .zero, size: size),
-                        snapshot: traffic.snapshot, palette: .panel, alert: alert
-                    )
-                }
-            }
-            .frame(height: 56)
-            VStack(spacing: 3) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 18))
-                    .foregroundStyle(client == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
-                Text(client ?? "No client")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(width: 66)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Bridge traffic")
-        // The chart below reads out how many calls; a count here would go stale once
-        // the clock stops.
-        .accessibilityValue(client ?? "No client")
-    }
-}
-
-/// One of the Mac's apps at the bridge's near end.
-private struct DomainTile: View {
-    let domain: MacDomain
-    let isLit: Bool
-    let isAvailable: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Image(systemName: domain.symbol)
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(isLit ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-            .frame(width: 26, height: 20)
-            .background(isLit ? AnyShapeStyle(domain.tint) : AnyShapeStyle(.quaternary.opacity(0.6)),
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .opacity(isAvailable ? 1 : 0.4)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: isLit)
-            .help(isAvailable ? domain.displayName : "\(domain.displayName): no access")
-    }
-}
-
-extension MacDomain {
-    /// The app's symbol in the panel.
-    var symbol: String {
-        switch self {
-        case .calendar: return "calendar"
-        case .reminders: return "checklist"
-        case .contacts: return "person.crop.circle"
-        }
-    }
-
-    /// The colour its tile lights in. Kept apart from the blue, orange and red that
-    /// say what kind of call a car is.
-    var tint: Color {
-        switch self {
-        case .calendar: return .pink
-        case .reminders: return .indigo
-        case .contacts: return .brown
-        }
     }
 }

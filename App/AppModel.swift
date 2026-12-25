@@ -57,8 +57,8 @@ final class AppModel: ObservableObject {
             )
         }
     }
-    /// The animated traffic in the menu-bar icon and the panel. Not `@Published`:
-    /// it ticks at 30fps while busy, and only the views drawing it should redraw.
+    /// The animated traffic in the menu-bar icon. Not `@Published`: it ticks while a
+    /// call crosses, and only the icon should redraw.
     let traffic = BridgeTraffic()
 
     private let registry = ToolRegistry()
@@ -223,11 +223,10 @@ final class AppModel: ObservableObject {
                 detail: detail, summary: summary, duration: duration
             )
             log.noteOutcome(of: client, ok: ok)
-            let domain = ToolRegistry.domain(of: tool)
             switch ActivityLog.Kind.of(tool: tool) {
-            case .read: traffic.send(.read, ok: ok, domain: domain)
-            case .destructive: traffic.send(.destructive, ok: ok, domain: domain)
-            case .write, .connection: traffic.send(.write, ok: ok, domain: domain)
+            case .read: traffic.send(.read, ok: ok)
+            case .destructive: traffic.send(.destructive, ok: ok)
+            case .write, .connection: traffic.send(.write, ok: ok)
             }
             // A denied or failed call is often a missing permission; keep the menu
             // honest without the user having to reopen it.
