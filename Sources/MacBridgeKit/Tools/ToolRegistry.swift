@@ -59,6 +59,7 @@ public actor ToolRegistry {
             "reminders_delete_list":         { try await reminders.deleteList($0) },
 
             "contacts_search_contacts":      { try await contacts.searchContacts($0) },
+            "contacts_count":                { _ in try await contacts.countContacts() },
             "contacts_list_groups":          { _ in try await contacts.listGroups() },
             "contacts_list_birthdays":       { try await contacts.listBirthdays($0) },
         ]

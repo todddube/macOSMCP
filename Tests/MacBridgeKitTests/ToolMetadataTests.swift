@@ -47,11 +47,11 @@ struct ToolMetadataTests {
         #expect(json["title"] as? String == "Cancel Event")
     }
 
-    @Test("Only the ten read tools have output schemas, and they stay permissive")
+    @Test("Only the eleven read tools have output schemas, and they stay permissive")
     func outputSchemaShape() throws {
         let withSchema = Set(tools.filter { $0.outputSchema != nil }.map(\.name))
         #expect(withSchema == Set(ToolMetadata.outputSchemas.keys))
-        #expect(withSchema.count == 10)
+        #expect(withSchema.count == 11)
         for tool in tools {
             guard let schema = tool.outputSchema?.objectValue else { continue }
             #expect(schema["type"]?.stringValue == "object", "'\(tool.name)'")
@@ -148,6 +148,10 @@ struct ToolMetadataTests {
                 .object(["contacts": .array([ContactMapping.details(ContactFixture.full())]), "count": 1, "total_matched": 4,
                          "offset": 1, "query": "a", "group": "b", "truncated": true]),
                 .object(["contacts": .array([]), "count": 0]),
+            ],
+            "contacts_count": [
+                .object(["total_contacts": 3, "total_cards": 4,
+                         "accounts": .array([.object(["name": "iCloud", "cards": 4])])]),
             ],
             "contacts_list_groups": [
                 .object(["groups": .array([.object(["id": "1", "name": "Family", "source": "iCloud", "member_count": 3])]), "count": 1]),

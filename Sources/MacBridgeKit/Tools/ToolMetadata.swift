@@ -46,6 +46,7 @@ enum ToolMetadata {
         "reminders_update_list": "Update Reminder List",
         "reminders_delete_list": "Delete Reminder List",
         "contacts_search_contacts": "Search Contacts",
+        "contacts_count": "Count Contacts",
         "contacts_list_groups": "List Contact Groups",
         "contacts_list_birthdays": "List Birthdays",
     ]
@@ -181,6 +182,20 @@ enum ToolMetadata {
                 "truncated": Schema.boolean("True when more contacts matched than this result holds; page with offset."),
             ],
             required: ["contacts", "count"]
+        ),
+        "contacts_count": Schema.object(
+            properties: [
+                "total_contacts": Schema.integer("People and companies, with linked cards counted once."),
+                "total_cards": Schema.integer("Cards across every account, before merging."),
+                "accounts": Schema.array("Each account, including any with no cards.", items: Schema.object(
+                    properties: [
+                        "name": Schema.string("The account's name."),
+                        "cards": Schema.integer("Cards in that account."),
+                    ],
+                    required: ["name", "cards"]
+                )),
+            ],
+            required: ["total_contacts", "total_cards", "accounts"]
         ),
         "contacts_list_groups": Schema.object(
             properties: [

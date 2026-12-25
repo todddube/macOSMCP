@@ -13,7 +13,7 @@ import Foundation
 public enum MacBridge {
     public static let serverName = "macbridge"
     /// Must match MARKETING_VERSION in project.yml; `VersionTests` fails if they drift.
-    public static let version = "0.9.8"
+    public static let version = "0.9.9"
 
     /// The day `version` was cut, as YYYY-MM-DD. Bump it with `version`; `VersionTests`
     /// checks it against the newest entry in the README's version history.
@@ -35,7 +35,7 @@ public enum MacBridge {
         return day.formatted(style)
     }
 
-    /// Version and release date together, as people see it: "0.9.8 · December 25, 2026".
+    /// Version and release date together, as people see it: "0.9.9 · December 25, 2026".
     public static var versionWithDate: String {
         "\(version) · \(releaseDateText)"
     }
@@ -62,7 +62,7 @@ public enum MacBridge {
         calendar_check_conflicts. For how busy a range is, call calendar_summarize_time.
 
         For a person's phone, email or birthday call contacts_search_contacts or \
-        contacts_list_birthdays. To change several reminders alike, call reminders_bulk_update once.
+        contacts_list_birthdays, and for how many contacts there are, contacts_count. To change several reminders alike, call reminders_bulk_update once.
 
         Three tools destroy data and cannot be undone: calendar_cancel_event, \
         calendar_delete_calendar and reminders_delete_list (the last two also delete everything on \

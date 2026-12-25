@@ -100,7 +100,7 @@ jobs:
           "$app/Contents/MacOS/macbridge" --version
           count=$("$app/Contents/MacOS/macbridge" tools | awk '/ tools$/ {print $1}')
           echo "$count tools"
-          test "$count" = 27  # keep in step with ToolInventoryTests
+          test "$count" = 28  # keep in step with ToolInventoryTests
           # The build stamp reached the bundle: number = commit count, plus date and commit.
           plist="$app/Contents/Info.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" = "$(git rev-list --count HEAD)"

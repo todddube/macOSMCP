@@ -105,7 +105,7 @@ public actor ContactsService {
         let store = try await openStore()
         do {
             var mapped: [Value] = []
-            for container in try store.containers(matching: nil) {
+            for (container, account) in try Self.accounts(in: store) {
                 let groups = try store.groups(
                     matching: CNGroup.predicateForGroupsInContainer(withIdentifier: container.identifier)
                 )
@@ -117,7 +117,7 @@ public actor ContactsService {
                     var out: [String: Value] = [
                         "id": .string(group.identifier), "name": .string(group.name), "member_count": .int(members.count),
                     ]
-                    if !container.name.isEmpty { out["source"] = .string(container.name) }
+                    out["source"] = .string(account)
                     mapped.append(.object(out))
                 }
             }
@@ -125,6 +125,58 @@ public actor ContactsService {
         } catch {
             throw Self.readFailed(error)
         }
+    }
+
+    // MARK: - contacts_count
+
+    /// `contacts_count`: how many contacts there are, and how many cards each account holds.
+    ///
+    /// Two different numbers: the total counts a person once, with linked cards merged
+    /// as search returns them, while an account's figure counts its own cards. So the
+    /// accounts can add up to more than the total.
+    public func countContacts() async throws -> Value {
+        let store = try await openStore()
+        do {
+            var accounts: [Value] = []
+            var cards = 0
+            for (container, account) in try Self.accounts(in: store) {
+                let count = try Self.count(
+                    in: store, unified: false,
+                    matching: CNContact.predicateForContactsInContainer(withIdentifier: container.identifier)
+                )
+                cards += count
+                accounts.append(.object([
+                    "name": .string(account),
+                    "cards": .int(count),
+                ]))
+            }
+            return .object([
+                "total_contacts": .int(try Self.count(in: store, unified: true)),
+                "total_cards": .int(cards),
+                "accounts": .array(accounts),
+            ])
+        } catch {
+            throw Self.readFailed(error)
+        }
+    }
+
+    /// Every account with the name it is shown by, the same in each tool's results.
+    private static func accounts(in store: CNContactStore) throws -> [(CNContainer, String)] {
+        let containers = try store.containers(matching: nil)
+        let names = ContactMapping.accountNames(containers.map { ($0.name, $0.type) })
+        return Array(zip(containers, names))
+    }
+
+    /// Counts by fetching identifiers only; Contacts has no count of its own.
+    private static func count(
+        in store: CNContactStore, unified: Bool, matching predicate: NSPredicate? = nil
+    ) throws -> Int {
+        let request = CNContactFetchRequest(keysToFetch: [CNContactIdentifierKey as NSString])
+        request.unifyResults = unified
+        request.predicate = predicate
+        var total = 0
+        try store.enumerateContacts(with: request) { _, _ in total += 1 }
+        return total
     }
 
     // MARK: - contacts_list_birthdays

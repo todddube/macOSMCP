@@ -24,12 +24,12 @@ struct ToolInventoryTests {
 
     let tools = ToolRegistry.definitions()
 
-    @Test("The expected 27 tools are present: 13 calendar, 11 reminders, 3 contacts")
+    @Test("The expected 28 tools are present: 13 calendar, 11 reminders, 4 contacts")
     func inventorySize() {
-        #expect(tools.count == 27)
+        #expect(tools.count == 28)
         #expect(tools.filter { $0.name.hasPrefix("calendar_") }.count == 13)
         #expect(tools.filter { $0.name.hasPrefix("reminders_") }.count == 11)
-        #expect(tools.filter { $0.name.hasPrefix("contacts_") }.count == 3)
+        #expect(tools.filter { $0.name.hasPrefix("contacts_") }.count == 4)
     }
 
     @Test("Tool names are unique")

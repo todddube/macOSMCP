@@ -63,6 +63,15 @@ struct ContactMappingTests {
         #expect(ContactMapping.displayName(CNContact()) == "(no name)")
     }
 
+    @Test("An account with no real name of its own is named by its kind")
+    func accountNames() {
+        #expect(ContactMapping.accountName("iCloud", type: .cardDAV) == "iCloud")
+        #expect(ContactMapping.accountName("", type: .local) == "On My Mac")
+        #expect(ContactMapping.accountName("Card", type: .cardDAV) == "CardDAV account")
+        #expect(ContactMapping.accountNames([("Card", .cardDAV), ("iCloud", .cardDAV), ("Card", .cardDAV)])
+                == ["CardDAV account", "iCloud", "CardDAV account 2"])
+    }
+
     @Test("Notes are never fetched: asking without Apple's entitlement fails the whole read")
     func notesAreNotRequested() {
         #expect(!ContactMapping.detailKeys.contains { ($0 as? NSString) == CNContactNoteKey as NSString })
@@ -128,6 +137,12 @@ struct BirthdayTests {
         let birthday = DateComponents(year: 2000, month: 2, day: 29)
         #expect(ContactMapping.nextBirthday(birthday, from: day(2027, 1, 1), calendar: calendar)?.date == day(2027, 2, 28))
         #expect(ContactMapping.nextBirthday(birthday, from: day(2028, 1, 1), calendar: calendar)?.date == day(2028, 2, 29))
+    }
+
+    @Test("A placeholder or future year gives no age", arguments: [1900, 2026, 2030])
+    func implausibleYear(year: Int) {
+        let birthday = DateComponents(year: year, month: 5, day: 6)
+        #expect(ContactMapping.nextBirthday(birthday, from: day(2026, 1, 1), calendar: calendar)?.turning == nil)
     }
 
     @Test("No year, or Apple's 1604 stand-in, gives no age", arguments: [nil, 1604])

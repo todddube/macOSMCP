@@ -95,6 +95,30 @@ enum ContactMapping {
         return .object(out)
     }
 
+    /// An account's name for people. The one on this Mac often has none, and some
+    /// servers call theirs just "Card".
+    static func accountName(_ name: String, type: CNContainerType) -> String {
+        if !name.isEmpty, name != "Card" { return name }
+        switch type {
+        case .local: return "On My Mac"
+        case .exchange: return "Exchange"
+        case .cardDAV: return "CardDAV account"
+        default: return "Other account"
+        }
+    }
+
+    /// ``accountName(_:type:)`` for each account in order, numbering any that would
+    /// otherwise read the same.
+    static func accountNames(_ accounts: [(name: String, type: CNContainerType)]) -> [String] {
+        var seen: [String: Int] = [:]
+        return accounts.map { account in
+            let name = accountName(account.name, type: account.type)
+            let number = seen[name, default: 0] + 1
+            seen[name] = number
+            return number == 1 ? name : "\(name) \(number)"
+        }
+    }
+
     // MARK: Search
 
     /// Whether every word of `query` appears in the contact's name, nickname, company,
@@ -152,6 +176,10 @@ enum ContactMapping {
         parts.year.flatMap { $0 > 1604 ? $0 : nil }
     }
 
+    /// Ages worth reporting. Outside them the year is a placeholder, as some accounts
+    /// use 1900 or so for "no year", or it isn't a birthday at all.
+    private static let plausibleAges = 1...120
+
     /// The next time a birthday falls on or after `today`'s day, and the age reached
     /// then when the year is known. 29 February is kept on 28 February in other years.
     static func nextBirthday(
@@ -166,7 +194,7 @@ enum ContactMapping {
             let actualDay = month == 2 && day == 29 && !leap ? 28 : day
             guard let date = calendar.date(from: DateComponents(year: year, month: month, day: actualDay)),
                   date >= start else { continue }
-            return (date, realYear(parts).map { year - $0 }.flatMap { $0 >= 0 ? $0 : nil })
+            return (date, realYear(parts).map { year - $0 }.flatMap { plausibleAges.contains($0) ? $0 : nil })
         }
         return nil
     }

@@ -2,7 +2,7 @@
 //  ContactsTools.swift
 //  MacBridgeKit · MacBridge
 //
-//  The three Contacts tool definitions and their JSON schemas.
+//  The Contacts tool definitions and their JSON schemas.
 //
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
@@ -36,6 +36,18 @@ enum ContactsTools {
                     "limit": Schema.integer("Maximum contacts to return.", default: 25, minimum: 1, maximum: 100),
                     "offset": Schema.integer("Skip this many results, for paging when truncated is true.", default: 0, minimum: 0),
                 ]),
+                annotations: readOnly
+            ),
+
+            Tool(
+                name: "contacts_count",
+                description: """
+                    Say how many contacts the user has: total_contacts counts each person once, \
+                    and accounts lists how many cards each account holds. \
+                    Cards for one person in several accounts are merged in the total, so the \
+                    accounts can add up to more. Use it for "how many contacts do I have".
+                    """,
+                inputSchema: Schema.object(properties: [:]),
                 annotations: readOnly
             ),
 

@@ -6,7 +6,7 @@
 ![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey.svg)
 ![Swift](https://img.shields.io/badge/Swift-6-orange.svg)
 
-**v0.9.8** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
+**v0.9.9** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
 and write access to your **Calendar** and **Reminders**, and read-only access to your **Contacts**, entirely on your Mac.
 
 Swift package + Xcode app. No Python, no Node, and no network use except **Check for Updates…**,
@@ -21,7 +21,7 @@ when you click it. Requires macOS 14+. Free to use, modify and share under the
                                  ▼
                     MacBridge.app (menu bar)     ← the same binary, launched with no arguments
                     ├─ BridgeServer      one connection per client, kernel-verified identity
-                    ├─ ToolRegistry      27 tools, name → handler table
+                    ├─ ToolRegistry      28 tools, name → handler table
                     ├─ ActivityLog       what the menu bar shows
                     └─ MacBridgeKit      EventKit and Contacts live here; TCC is granted once, to the app
 ```
@@ -54,9 +54,9 @@ iCloud, Google, Exchange or other accounts set up in Calendar shows up too).
 
 ## Tools
 
-| | Calendar (13) | Reminders (11) | Contacts (3) |
+| | Calendar (13) | Reminders (11) | Contacts (4) |
 |---|---|---|---|
-| Read | `calendar_list_calendars`, `calendar_search_events`, `calendar_find_available_times`, `calendar_check_conflicts`, `calendar_summarize_time` | `reminders_list_lists`, `reminders_search_reminders` | `contacts_search_contacts`, `contacts_list_groups`, `contacts_list_birthdays` |
+| Read | `calendar_list_calendars`, `calendar_search_events`, `calendar_find_available_times`, `calendar_check_conflicts`, `calendar_summarize_time` | `reminders_list_lists`, `reminders_search_reminders` | `contacts_search_contacts`, `contacts_count`, `contacts_list_groups`, `contacts_list_birthdays` |
 | Write | `calendar_create_event`, `calendar_update_event`, `calendar_reschedule_event`, `calendar_open_event`, `calendar_create_calendar`, `calendar_update_calendar` | `reminders_create_reminder`, `reminders_update_reminder`, `reminders_bulk_update`, `reminders_complete_reminder`, `reminders_open_reminder`, `reminders_create_list`, `reminders_update_list` | none |
 | Destructive | `calendar_cancel_event`, `calendar_delete_calendar` | `reminders_delete_reminder`, `reminders_delete_list` | none |
 
@@ -90,7 +90,8 @@ own time of day, and any that couldn't be changed are listed with the reason. Re
 reminder moves its early alerts with it.
 
 `contacts_search_contacts` finds people by name, company, job title, email, phone number or group,
-and `contacts_list_birthdays` says whose birthday is coming up. It needs something to look for: the
+`contacts_list_birthdays` says whose birthday is coming up, and `contacts_count` how many contacts
+there are, in all and per account. A search needs something to look for: the
 whole address book is never returned at once.
 
 Dates accept `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM[:SS]`, full ISO-8601, or relative values: `today`,
@@ -193,7 +194,7 @@ MacBridge does nothing on its own — a client has to be told to run `macbridge 
 panel states where you are:
 
 ```
-  ● MacBridge                                27 tools
+  ● MacBridge                                28 tools
     Listening — 12 calls, 1 failed
 
   Activity                          65 calls in 15 min
@@ -407,6 +408,10 @@ Copyright © 2026 Todd Dube. Released under the [MIT License](LICENSE): free to 
 and distribute, with no warranty. Every source file carries the copyright notice in its header.
 
 ## Version history
+
+**0.9.9** · 2026-12-25 — How many contacts you have.
+`contacts_count` gives the number of people and companies, with linked cards counted once, and how
+many cards each account holds. 28 tools in all.
 
 **0.9.8** · 2026-12-25 — A graph instead of a bridge in the panel.
 The panel's animated bridge is replaced by a graph of the last 15 minutes: a bar per minute stacked

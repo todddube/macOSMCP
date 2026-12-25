@@ -9,7 +9,9 @@ or move them into the README's version history as they ship.
 published; MacBridge now counts up to 1.0. Every green push to main is tagged
 `v0.9.5-build.<n>` and published as a GitHub pre-release; the notarized `v0.9.5`
 release from `make release` / `make publish` will be the first non-pre-release. The repo is public. CI is green on
-`main`, with 374 tests.
+`main`, with 376 tests.
+
+**0.9.9 (2026-12-25)** adds `contacts_count`.
 
 **0.9.8 (2026-12-25)** replaces the panel's bridge with a graph of calls by app, changes, failures
 and top tools.

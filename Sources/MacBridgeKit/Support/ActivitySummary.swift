@@ -47,6 +47,9 @@ public enum ActivitySummary {
             let failed = fields["failed"]?.arrayValue?.count ?? 0
             return "updated \(updated)" + (failed > 0 ? ", \(failed) failed" : "")
         }
+        if let total = fields["total_contacts"]?.intValue {
+            return "\(total) contact\(total == 1 ? "" : "s")"
+        }
         // A time summary holds a list of calendars too, which isn't what it's about.
         if let minutes = fields["busy_minutes"]?.intValue {
             return "\(minutes / 60)h \(minutes % 60)m busy"
@@ -98,7 +101,7 @@ public enum ActivitySummary {
     private static let pastTense: [String: String] = [
         "List": "Listed", "Search": "Searched", "Create": "Created", "Update": "Updated",
         "Reschedule": "Rescheduled", "Cancel": "Cancelled", "Open": "Opened", "Find": "Found",
-        "Check": "Checked", "Summarize": "Summarized", "Complete": "Completed", "Delete": "Deleted",
+        "Check": "Checked", "Count": "Counted", "Summarize": "Summarized", "Complete": "Completed", "Delete": "Deleted",
     ]
 
     /// What a call did, for a person rather than a model: `calendar_search_events`
