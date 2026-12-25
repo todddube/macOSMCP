@@ -119,6 +119,14 @@ extension ContactsService {
             throw MacBridgeError.saveFailed(underlying: "the card could not be copied for editing")
         }
         let lines = try changes.apply(to: card)
+        // Refused here, before the user is asked to approve what macOS won't save.
+        if !lines.isEmpty, await ContactNotes.read(cardIDs: [card.identifier])?.isEmpty == false {
+            throw MacBridgeError.invalidArgument(
+                name: "contact_id",
+                reason: "this card has a note, and macOS won't let MacBridge save a card with one. "
+                    + "Nothing was changed; edit it in the Contacts app"
+            )
+        }
         return UpdatePlan(store: store, previous: chosen.card, card: card, account: chosen.account, lines: lines)
     }
 
@@ -137,8 +145,13 @@ extension ContactsService {
                 request.removeMember(plan.card, from: plan.group)
             }
             try Self.execute(request, in: plan.store)
-            // Contacts has been known to report success and change nothing.
-            guard try Self.isMember(plan.card, of: plan.group, in: plan.store) == member else {
+            // Contacts has been known to report success and change nothing, as removal
+            // does on macOS; the Contacts app is asked to do that one instead.
+            var done = try Self.isMember(plan.card, of: plan.group, in: plan.store) == member
+            if !done, !member, await ContactNotes.remove(cardID: plan.card.identifier, fromGroupID: plan.group.identifier) {
+                done = try !Self.isMember(plan.card, of: plan.group, in: CNContactStore())
+            }
+            guard done else {
                 throw MacBridgeError.saveFailed(underlying: "Contacts did not change the list; change it in the Contacts app")
             }
         }

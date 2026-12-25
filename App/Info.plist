@@ -31,7 +31,7 @@
 	<key>MBGitCommit</key>
 	<string>$(MB_GIT_COMMIT)</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>MacBridge asks the Contacts app for the note on a contact you look up. It never changes notes.</string>
+	<string>MacBridge asks the Contacts app for a contact's note, and to take a contact out of a list when macOS won't. It never changes notes.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>MacBridge lets the AI assistants you connect read and manage your calendar events.</string>
 	<key>NSCalendarsUsageDescription</key>

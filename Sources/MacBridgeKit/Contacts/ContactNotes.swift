@@ -2,7 +2,7 @@
 //  ContactNotes.swift
 //  MacBridgeKit · MacBridge
 //
-//  Reads contact notes by asking the Contacts app for them.
+//  What has to be asked of the Contacts app: notes, and leaving a list.
 //
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
@@ -11,7 +11,8 @@ import Foundation
 
 /// Notes, which the Contacts framework withholds from any app without an entitlement
 /// Apple grants one by one. The Contacts app can be asked instead, once the user
-/// allows MacBridge to control it. Reads only.
+/// allows MacBridge to control it. Notes are only read; the one change made this way
+/// is taking a card out of a list, which the framework often fails to do on macOS.
 enum ContactNotes {
 
     /// Card identifiers come in as arguments, never as part of the script.
@@ -35,26 +36,44 @@ enum ContactNotes {
         end run
         """
 
+    private static let removeScript = """
+        on run argv
+            tell application "Contacts"
+                remove person id (item 1 of argv) from group id (item 2 of argv)
+                save
+            end tell
+        end run
+        """
+
+    /// Take a card out of a list; false when Contacts refused or didn't answer.
+    static func remove(cardID: String, fromGroupID groupID: String) async -> Bool {
+        await ask(removeScript, [cardID, groupID]) != nil
+    }
+
     /// Long enough for the user to answer the permission prompt the first time.
     private static let timeout: TimeInterval = 45
 
     /// The notes on these cards, without repeats; nil when Contacts wouldn't say:
     /// permission refused, no answer, or a card it couldn't find and no note elsewhere.
     static func read(cardIDs: [String]) async -> [String]? {
-        // On a Dispatch thread: it blocks while the user answers the permission
-        // prompt, which must not tie up the pool every actor shares.
+        await ask(script, cardIDs).flatMap(parse)
+    }
+
+    /// Run `script`, on a Dispatch thread: it blocks while the user answers the
+    /// permission prompt, which must not tie up the pool every actor shares.
+    private static func ask(_ script: String, _ arguments: [String]) async -> String? {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: run(cardIDs))
+                continuation.resume(returning: run(script, arguments))
             }
         }
     }
 
-    private static func run(_ cardIDs: [String]) -> [String]? {
+    private static func run(_ script: String, _ arguments: [String]) -> String? {
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", script] + cardIDs
+        process.arguments = ["-e", script] + arguments
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { return nil }
@@ -64,7 +83,7 @@ enum ContactNotes {
         process.waitUntilExit()
         watchdog.cancel()
         guard process.terminationStatus == 0 else { return nil }
-        return parse(String(decoding: data, as: UTF8.self))
+        return String(decoding: data, as: UTF8.self)
     }
 
     /// The script's output: each note followed by a record separator, and a group
