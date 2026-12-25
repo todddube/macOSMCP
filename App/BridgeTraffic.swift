@@ -82,10 +82,10 @@ final class BridgeTraffic: ObservableObject {
     private var packets: [Packet] = []
     private var pulseStart: Date?
     private var timer: Timer?
-    /// Call times over the last minute, for the panel's rate line.
-    private var recentCalls: [Date] = []
     /// The last call or connection; the bridge stays busy for `linger` after it.
     private var lastActivity: Date?
+    /// When each domain was last used, for the panel's source tiles.
+    private var lastUse: [MacDomain: Date] = [:]
     private var lastAmbient: Date = .distantPast
     private var ambientRightward = false
     /// Ticks since launch, for picking every `menuBarDivisor`-th frame.
@@ -120,19 +120,19 @@ final class BridgeTraffic: ObservableObject {
         )
     }
 
-    /// Tool calls sent in the 60 seconds before `date`, for the panel's rate line.
-    func callsInLastMinute(at date: Date = Date()) -> Int {
-        recentCalls.filter { date.timeIntervalSince($0) < 60 }.count
+    /// Whether `domain` was used just now, so its tile is lit. As of the last frame,
+    /// so a view that observes this object always draws one consistent moment.
+    func isLit(_ domain: MacDomain) -> Bool {
+        lastUse[domain].map { now.timeIntervalSince($0) < Self.linger } ?? false
     }
 
     // MARK: Events
 
     /// Queue a packet for a completed call, spaced behind the previous one so a
     /// burst reads as a stream. Dropped when the queue is already full.
-    func send(_ flow: Flow, ok: Bool) {
+    func send(_ flow: Flow, ok: Bool, domain: MacDomain? = nil) {
         let date = Date()
-        recentCalls.append(date)
-        recentCalls.removeAll { date.timeIntervalSince($0) >= 60 }
+        if let domain { lastUse[domain] = date }
         lastActivity = date
 
         guard packets.filter({ $0.start > date }).count < Self.maxQueued else { return }
@@ -174,7 +174,9 @@ final class BridgeTraffic: ObservableObject {
         now = date
         frameCount += 1
 
-        if packets.isEmpty && pulseStart == nil {
+        // Not while busy, even with an empty deck (as under Reduce Motion, which has no
+        // ambient cars): the last frame is the one that puts the tiles out.
+        if packets.isEmpty && pulseStart == nil && !isBusy {
             timer?.invalidate()
             timer = nil
             isActive = false
@@ -244,7 +246,7 @@ final class BridgeTraffic: ObservableObject {
         var snapshot = snapshot
         snapshot.packets.removeAll(where: \.ambient)
         let needsColour = alert || isActive || dots.contains { $0 != .absent } || access == .readWrite
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+        let image = NSImage(size: BridgeRenderer.menuBarSize, flipped: false) { rect in
             guard let cg = NSGraphicsContext.current?.cgContext else { return false }
             // Read & write paints the whole bridge orange, the colour of write
             // traffic, so the mode reads at a glance; Read-only keeps the bar's own
@@ -343,6 +345,12 @@ enum BridgeRenderer {
         init(readOnly: Bool) { self = readOnly ? .readOnly : .readWrite }
     }
 
+    /// The menu-bar icon: a bridge 21pt wide, and room at its right shoulder for the
+    /// access badge. In an 18pt square the badge covered the right tower, and what was
+    /// left no longer read as a bridge.
+    static let menuBarSize = NSSize(width: 25, height: 18)
+    private static let badgeOverhang: CGFloat = 4
+
     /// The colours and options for one destination.
     struct Palette {
         /// The bridge itself: towers, cables and the deck the cars drive along.
@@ -367,6 +375,9 @@ enum BridgeRenderer {
         /// Multiplies the structure's line widths. Read & write thickens the bridge so
         /// the orange holds its own against the client dots and a translucent bar.
         var weight: CGFloat = 1
+        /// Draws the hangers from cable to deck. Only the panel has the room; at 18pt
+        /// they fill the span in.
+        var showsHangers = false
 
         /// The menu bar: the whole bridge in the menu bar's text colour, so it reads
         /// white on a dark bar and black on a light one, with the cars, client dots
@@ -417,7 +428,8 @@ enum BridgeRenderer {
                 showsNode: true,
                 ambientAlpha: 0.45,
                 alertBadge: nil,
-                colouredDots: true
+                colouredDots: true,
+                showsHangers: true
             )
         }
 
@@ -435,7 +447,10 @@ enum BridgeRenderer {
         _ cg: CGContext, in rect: CGRect, snapshot: BridgeTraffic.Snapshot,
         palette: Palette, alert: Bool, dots: [ClientHealth.Level] = [], access: AccessBadge? = nil
     ) {
-        let glyph = BridgeGlyph(in: rect)
+        // The badge hangs off the bridge's right end, so the span gives up that width.
+        var span = rect
+        if access != nil { span.size.width -= badgeOverhang * rect.height / menuBarSize.height }
+        let glyph = BridgeGlyph(in: span)
         cg.saveGState()
         defer { cg.restoreGState() }
 
@@ -444,7 +459,7 @@ enum BridgeRenderer {
         for packet in snapshot.packets {
             drawCar(cg, glyph: glyph, packet: packet, snapshot: snapshot, palette: palette)
         }
-        drawDots(cg, in: rect, levels: dots, palette: palette)
+        drawDots(cg, in: span, levels: dots, palette: palette)
         if let access {
             drawAccessBadge(cg, in: rect, access: access, palette: palette)
         }
@@ -454,7 +469,7 @@ enum BridgeRenderer {
 
     /// The badge in the top-right corner, over a cleared disc so the tower and cable
     /// behind it don't run through the symbol. Sized from the rect, so it scales with
-    /// the icon; tuned for 18pt, where it sits over the right cable's top.
+    /// the icon; tuned for the menu bar, where it hangs off the bridge's right end.
     private static func drawAccessBadge(
         _ cg: CGContext, in rect: CGRect, access: AccessBadge, palette: Palette
     ) {
@@ -543,9 +558,16 @@ enum BridgeRenderer {
     // MARK: Structure
 
     private static func drawStructure(_ cg: CGContext, glyph g: BridgeGlyph, palette: Palette, alert: Bool) {
-        cg.setStrokeColor(palette.structure)
+        // The label colours are translucent, so crossing strokes would show darker
+        // joints. Drawn opaque in one layer, the bridge fades as a single shape.
+        cg.saveGState()
+        cg.setAlpha(palette.structure.alpha)
+        cg.beginTransparencyLayer(auxiliaryInfo: nil)
+        cg.setStrokeColor(palette.structure.copy(alpha: 1) ?? palette.structure)
         cg.setLineCap(.round)
         cg.setLineJoin(.round)
+
+        if palette.showsHangers { drawHangers(cg, glyph: g) }
 
         cg.setLineWidth(g.stroke * 0.9 * palette.weight)
         for (endX, towerX) in [(g.box.minX, g.towerLeftX), (g.box.maxX, g.towerRightX)] {
@@ -572,6 +594,8 @@ enum BridgeRenderer {
         cg.move(to: CGPoint(x: g.box.minX, y: g.deckY))
         cg.addLine(to: CGPoint(x: g.box.maxX, y: g.deckY))
         cg.strokePath()
+        cg.endTransparencyLayer()
+        cg.restoreGState()
 
         if palette.showsNode {
             fillCircle(cg, at: g.node, radius: g.stroke * 0.78, color: palette.accent)
@@ -586,9 +610,28 @@ enum BridgeRenderer {
                            width: k * 2.6, height: k * 2.8))
             cg.setBlendMode(.normal)
             if let badge = palette.alertBadge {
-                fillCircle(cg, at: CGPoint(x: g.box.midX, y: g.deckY), radius: k * 1.1, color: badge)
+                // Raised out of the gap: level with the deck it touched the client dots.
+                fillCircle(cg, at: CGPoint(x: g.box.midX, y: g.deckY + k * 0.9), radius: k * 1.1, color: badge)
             }
         }
+    }
+
+    /// Thin verticals from the main cable down to the deck, evenly spaced.
+    private static func drawHangers(_ cg: CGContext, glyph g: BridgeGlyph) {
+        let spacing = g.stroke * 5
+        let width = g.towerRightX - g.towerLeftX
+        let count = Int(width / spacing)
+        guard count > 1 else { return }
+        cg.setLineWidth(g.stroke * 0.35)
+        for i in 1..<count {
+            let t = CGFloat(i) / CGFloat(count)
+            // The cable's own curve: a quadratic from tower top to tower top.
+            let y = (1 - t) * (1 - t) * g.towerTop + 2 * t * (1 - t) * g.controlY + t * t * g.towerTop
+            let x = g.towerLeftX + width * t
+            cg.move(to: CGPoint(x: x, y: g.deckY))
+            cg.addLine(to: CGPoint(x: x, y: y))
+        }
+        cg.strokePath()
     }
 
     // MARK: Traffic
@@ -679,15 +722,22 @@ enum BridgeRenderer {
     }
 }
 
-/// The panel's live strip: the same bridge, in colour, with the call rate.
+/// The panel's live strip: the Mac's apps on the left, whoever is asking on the
+/// right, and calls crossing between them. An app's tile lights while it's in use.
 struct BridgeTrafficView: View {
     @ObservedObject var traffic: BridgeTraffic
     let alert: Bool
     let client: String?
+    /// The domains a client can reach; the others are drawn dimmed.
+    let available: Set<MacDomain>
 
     var body: some View {
         HStack(spacing: 10) {
-            endLabel("Mac", symbol: "desktopcomputer")
+            VStack(spacing: 4) {
+                ForEach(MacDomain.allCases, id: \.self) { domain in
+                    DomainTile(domain: domain, isLit: traffic.isLit(domain), isAvailable: available.contains(domain))
+                }
+            }
             Canvas { context, size in
                 context.withCGContext { cg in
                     // Canvas is y-down; the renderer, like the generator, is y-up.
@@ -699,35 +749,64 @@ struct BridgeTrafficView: View {
                     )
                 }
             }
-            .frame(height: 34)
-            endLabel(client ?? "Assistant", symbol: "sparkles")
-        }
-        .overlay(alignment: .bottom) {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let count = traffic.callsInLastMinute(at: context.date)
-                Text(count == 0 ? "quiet" : "\(count) call\(count == 1 ? "" : "s") in the last minute")
+            .frame(height: 56)
+            VStack(spacing: 3) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 18))
+                    .foregroundStyle(client == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
+                Text(client ?? "No client")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                    .offset(y: 10)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.center)
             }
+            .frame(width: 66)
         }
-        .padding(.bottom, 8)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Bridge traffic")
-        .accessibilityValue("\(traffic.callsInLastMinute()) calls in the last minute")
+        // The chart below reads out how many calls; a count here would go stale once
+        // the clock stops.
+        .accessibilityValue(client ?? "No client")
+    }
+}
+
+/// One of the Mac's apps at the bridge's near end.
+private struct DomainTile: View {
+    let domain: MacDomain
+    let isLit: Bool
+    let isAvailable: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Image(systemName: domain.symbol)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(isLit ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+            .frame(width: 26, height: 20)
+            .background(isLit ? AnyShapeStyle(domain.tint) : AnyShapeStyle(.quaternary.opacity(0.6)),
+                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .opacity(isAvailable ? 1 : 0.4)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: isLit)
+            .help(isAvailable ? domain.displayName : "\(domain.displayName): no access")
+    }
+}
+
+extension MacDomain {
+    /// The app's symbol in the panel.
+    var symbol: String {
+        switch self {
+        case .calendar: return "calendar"
+        case .reminders: return "checklist"
+        case .contacts: return "person.crop.circle"
+        }
     }
 
-    private func endLabel(_ text: String, symbol: String) -> some View {
-        VStack(spacing: 2) {
-            Image(systemName: symbol)
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-            Text(text)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
+    /// The colour its tile lights in. Kept apart from the blue, orange and red that
+    /// say what kind of call a car is.
+    var tint: Color {
+        switch self {
+        case .calendar: return .pink
+        case .reminders: return .indigo
+        case .contacts: return .brown
         }
-        .frame(width: 72)
     }
 }

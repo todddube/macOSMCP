@@ -87,7 +87,9 @@ enum CalendarMapping {
     }
 
     /// One event, including the `id` every write tool takes.
-    static func event(_ event: EKEvent) -> Value {
+    ///
+    /// - Parameter showsModified: adds when it last changed, for a search by change date.
+    static func event(_ event: EKEvent, showsModified: Bool = false) -> Value {
         var out: [String: Value] = [
             "title": .string(event.title ?? "(no title)"),
             "all_day": .bool(event.isAllDay),
@@ -157,6 +159,9 @@ enum CalendarMapping {
                 out["my_response"] = .string(describe(me.participantStatus))
             }
         }
+        if showsModified, let modified = event.lastModifiedDate {
+            out["modified_at"] = .string(DateParsing.offsetDateTime.string(from: modified))
+        }
         return .object(out)
     }
 
@@ -165,7 +170,12 @@ enum CalendarMapping {
     /// Kept out of the default result: a week of meetings with every attendee
     /// listed is mostly noise, and costs the model's context for nothing.
     static func eventDetails(_ event: EKEvent) -> Value {
-        guard case .object(var out) = CalendarMapping.event(event) else { return CalendarMapping.event(event) }
+        guard case .object(var out) = CalendarMapping.event(event, showsModified: true) else {
+            return CalendarMapping.event(event)
+        }
+        if let created = event.creationDate {
+            out["created_at"] = .string(DateParsing.offsetDateTime.string(from: created))
+        }
 
         if event.availability != .notSupported {
             out["availability"] = .string(describe(event.availability))

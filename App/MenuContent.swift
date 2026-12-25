@@ -2,7 +2,7 @@
 //  MenuContent.swift
 //  MacBridge (app) · MacBridge
 //
-//  The menu-bar panel: status, access, permissions, client setup, clients and activity.
+//  The menu-bar panel: live activity, access, clients and permissions.
 //
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
@@ -53,24 +53,18 @@ struct MenuContent: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             header
             if let other = model.runningCopyMismatch {
                 copyMismatchWarning(other)
             }
+            liveCard
             accessRow
-            Divider()
-            permissions
-            Divider()
-            setup
-            Divider()
             clients
-            Divider()
-            activity
-            Divider()
+            permissions
             footer
         }
-        .padding(12)
+        .padding(14)
         .frame(width: 380)
     }
 
@@ -93,59 +87,24 @@ struct MenuContent: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Circle()
                 .fill(statusColor)
                 .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text("MacBridge \(MacBridge.version)")
-                        .font(.headline)
-                    modeChip
-                }
+                Text("MacBridge")
+                    .font(.headline)
                 Text(statusText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                // Which build is running, in plain sight: after an install, this is
-                // how to tell the new copy from an old one still in the menu bar.
-                Text(BuildInfo.current.displayLine)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
             }
             .accessibilityElement(children: .combine)
             Spacer()
-            VStack(alignment: .trailing, spacing: 3) {
-                Text("\(model.toolCount) tools")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                clientDots
-            }
-        }
-    }
-
-    /// The menu-bar dots for installed clients, with names, and the reason on hover.
-    private var clientDots: some View {
-        HStack(spacing: 8) {
-            // Absent clients are left out, as in the right-click menu: a client that
-            // isn't installed has nothing to report.
-            ForEach(model.clientHealth.filter { $0.health.level != .absent }, id: \.client.id) { entry in
-                HStack(spacing: 3) {
-                    Circle()
-                        .fill(Color(nsColor: StatusDots.color(for: entry.health.level)))
-                        .frame(width: 6, height: 6)
-                    Text(entry.client.name.replacingOccurrences(of: "Claude ", with: ""))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                .help("\(entry.client.name): \(entry.health.reason)")
-                // The dot's colour is the status; VoiceOver gets the words instead.
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(entry.client.name): \(entry.health.reason)")
-            }
+            Text("\(model.toolCount) tools")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -154,62 +113,39 @@ struct MenuContent: View {
     /// Whether clients may write, always shown and switchable here: the menu-bar
     /// icon's corner badge says the same thing, and Read-only's refusal tells the
     /// model the user can turn it off in this panel.
+    ///
+    /// Both modes are named, rather than a switch labelled with one of them, which
+    /// left "off" to mean "clients may write".
     private var accessRow: some View {
         let readOnly = model.policy.readOnly
-        let tint: Color = readOnly ? .secondary : .orange
-        return HStack(spacing: 8) {
-            Image(systemName: readOnly ? "lock.circle.fill" : "pencil.circle.fill")
-                .font(.title2)
-                // White glyph on a tinted disc in both modes; grey on grey hid the lock.
-                .foregroundStyle(.white, tint)
-                .symbolRenderingMode(.palette)
-                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(readOnly ? "Read-only" : "Read & write is on")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(readOnly ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.orange))
-                Text(readOnly
-                     ? "Clients can read but not change your calendars or reminders."
-                     : "Clients can add, change and complete events and reminders.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-            Toggle("Read-only", isOn: $model.policy.readOnly)
-                .toggleStyle(.switch)
-                .controlSize(.mini)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: readOnly ? "lock.circle.fill" : "pencil.circle.fill")
+                    .font(.title3)
+                    // White glyph on a tinted disc in both modes; grey on grey hid the lock.
+                    .foregroundStyle(.white, readOnly ? Color.secondary : .orange)
+                    .symbolRenderingMode(.palette)
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                    .accessibilityHidden(true)
+                sectionTitle("Clients can")
+                Spacer()
+                Picker("Clients can", selection: $model.policy.readOnly) {
+                    Text("Read only").tag(true)
+                    Text("Read & write").tag(false)
+                }
+                .pickerStyle(.segmented)
                 .labelsHidden()
-                .help(readOnly ? "Allow clients to make changes" : "Stop clients from making changes")
+                .fixedSize()
+            }
+            Text(readOnly
+                 ? "See your calendars, reminders and contacts, and change nothing."
+                 : "Also add, change and complete events and reminders. Contacts are never changed.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(8)
-        .background(tint.opacity(readOnly ? 0.08 : 0.16), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(tint.opacity(readOnly ? 0.25 : 0.7), lineWidth: readOnly ? 0.5 : 1.5)
-        )
+        .panelCard(tint: readOnly ? nil : .orange)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: readOnly)
-        .accessibilityElement(children: .combine)
-    }
-
-    /// The mode beside the title, so it's the first thing the panel says: an orange
-    /// READ & WRITE chip, or a grey READ-ONLY one.
-    private var modeChip: some View {
-        let readOnly = model.policy.readOnly
-        return Label(readOnly ? "READ-ONLY" : "READ & WRITE",
-                     systemImage: readOnly ? "lock.fill" : "pencil")
-            .labelStyle(.titleAndIcon)
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(readOnly ? AnyShapeStyle(.secondary) : AnyShapeStyle(.white))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(readOnly ? AnyShapeStyle(.quaternary) : AnyShapeStyle(Color.orange), in: Capsule())
-            .fixedSize()
-            .help(readOnly ? "Clients can't change anything" : "Clients can make changes")
-            // The access row just below announces the mode; saying it in the
-            // header too made VoiceOver read it twice.
-            .accessibilityHidden(true)
     }
 
     /// The failure that is otherwise invisible: this app running while the clients
@@ -234,8 +170,8 @@ struct MenuContent: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
-        .padding(8)
-        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panelCard(tint: .orange)
     }
 
     private var statusColor: Color {
@@ -262,110 +198,174 @@ struct MenuContent: View {
 
     // MARK: Permissions
 
+    /// What macOS lets MacBridge read. One line of ticks once everything is granted;
+    /// a row with a button for anything that isn't.
     private var permissions: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            sectionTitle("Permissions")
+        let granted = MacDomain.allCases.filter(model.hasAccess)
+        let missing = MacDomain.allCases.filter { !model.hasAccess($0) }
+        return VStack(alignment: .leading, spacing: 6) {
+            sectionTitle("Mac Access")
 
-            ForEach(EventKitDomain.allCases, id: \.self) { domain in
+            if !granted.isEmpty {
+                HStack(spacing: 14) {
+                    ForEach(granted, id: \.self) { domain in
+                        HStack(spacing: 4) {
+                            statusSymbol("checkmark.circle.fill", tint: .green)
+                            Text(domain.displayName)
+                        }
+                        .font(.callout)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(domain.displayName), granted")
+                    }
+                }
+            }
+            ForEach(missing, id: \.self) { domain in
                 HStack(spacing: 6) {
                     // An HStack, not a Group: a Group's modifiers apply to each child
                     // separately, so .combine on it would merge nothing.
                     HStack(spacing: 6) {
-                        statusSymbol(model.hasAccess(domain) ? "checkmark.circle.fill" : "exclamationmark.circle",
-                                     tint: model.hasAccess(domain) ? .green : .orange)
-                        Text(domain.displayName)
-                        Text(model.isRestricted(domain) ? "managed by your organization" : model.statusText(domain))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        statusSymbol(domain.isRequired ? "exclamationmark.circle" : "plus.circle",
+                                     tint: domain.isRequired ? .orange : .secondary)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(domain.displayName)
+                                .font(.callout)
+                            Text(missingText(domain))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .accessibilityElement(children: .combine)
                     Spacer()
                     // A restricted domain can't be granted here or in System Settings,
                     // so a Grant button would lead nowhere.
-                    if !model.hasAccess(domain) && !model.isRestricted(domain) {
+                    if !model.isRestricted(domain) {
                         Button("Grant…") { model.requestAccess(to: domain) }
                             .controlSize(.small)
+                            .accessibilityLabel("Grant access to \(domain.displayName)")
                     }
                 }
             }
         }
     }
 
-    // MARK: Setup
+    private func missingText(_ domain: MacDomain) -> String {
+        if model.isRestricted(domain) { return "Managed by your organization" }
+        let status = model.statusText(domain)
+        return domain.isRequired ? status.prefix(1).uppercased() + status.dropFirst()
+            : "Optional: look up people, never change them"
+    }
 
-    /// What the user has to do for any of this to be useful.
+    // MARK: Clients
+
+    /// Every AI client MacBridge knows, with its setup and its connection in one row.
     ///
     /// MacBridge is only half of the setup: a client has to be told to run
     /// `macbridge mcp`. Nothing errors if that never happens — the app just sits
     /// here with no clients — so this section says so in as many words.
-    private var setup: some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private var clients: some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                sectionTitle("Client Setup")
+                sectionTitle("Clients")
                 Spacer()
                 Button("Check Again") { model.refreshClientSetup() }
                     .buttonStyle(.link)
-                    .font(.caption2)
+                    .font(.caption)
             }
 
-            if !model.hasConfiguredClient {
+            if !model.hasConfiguredClient, log.clients.isEmpty {
                 StatusNote(symbol: "exclamationmark.triangle.fill", tint: .orange, font: .caption,
-                           text: "No AI client is pointed at MacBridge yet, so nothing can use it. Add it to one below.")
+                           text: "No AI client is pointed at MacBridge yet, so nothing can use it. Connect one below.")
             }
 
-            ForEach(model.clientSetup) { client in
-                clientSetupRow(client)
+            ForEach(model.clientHealth, id: \.client.id) { entry in
+                clientRow(entry.client, health: entry.health)
+            }
+            // Clients with no setup row of their own, such as Cursor.
+            ForEach(otherClients) { group in
+                HStack(spacing: 8) {
+                    healthDot(.good)
+                    Text(group.name)
+                    Spacer()
+                    Text(connectedText(group))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
             }
         }
     }
 
-    @ViewBuilder
-    private func clientSetupRow(_ client: ClientSetup) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                statusSymbol(icon(for: client.status), tint: tint(for: client.status))
-                Text(client.name)
-                Spacer()
-                Text(label(for: client.status))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
+    private var otherClients: [ActivityLog.ClientGroup] {
+        log.clientGroups.filter { group in !model.clientSetup.contains { $0.name == group.name } }
+    }
 
-            switch client.status {
-            case .ready:
-                HStack(spacing: 6) {
-                    // Keep the "restart Claude Desktop" reminder visible after Connect,
-                    // since the row flips to ready the moment the config is written.
-                    if let result = model.setupResult, result.clientID == client.id, !result.isError {
-                        StatusNote(symbol: "checkmark.circle.fill", tint: .green, text: result.message)
-                    }
+    private func connectedText(_ group: ActivityLog.ClientGroup) -> String {
+        group.sessions.count > 1 ? "Connected · \(group.sessions.count) sessions" : "Connected"
+    }
+
+    /// The same colour as the client's dot under the menu-bar icon.
+    private func healthDot(_ level: ClientHealth.Level) -> some View {
+        Circle()
+            .fill(Color(nsColor: StatusDots.color(for: level)))
+            .frame(width: 8, height: 8)
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func clientRow(_ client: ClientSetup, health: ClientHealth) -> some View {
+        let group = log.clientGroups.first { $0.name == client.name }
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    healthDot(health.level)
+                    Text(client.name)
                     Spacer()
+                    Text(health.level == .good ? group.map(connectedText) ?? health.reason : health.reason)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+
+                if client.isReady {
                     if model.connectingClientID == client.id {
                         ProgressView().controlSize(.mini)
                     }
-                    Button("Disconnect") { model.disconnect(client) }
-                        .buttonStyle(.link)
-                        .font(.caption2)
-                        .disabled(model.connectingClientID == client.id)
-                        .help("Remove MacBridge from \(client.name)'s settings. Connect adds it back.")
+                    Menu {
+                        Button("Disconnect \(client.name)") { model.disconnect(client) }
+                        Button("Reveal Config File") { model.revealConfig(at: client.configPath) }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .disabled(model.connectingClientID == client.id)
+                    .help("Options for \(client.name)")
+                    .accessibilityLabel("Options for \(client.name)")
+                }
+            }
+
+            switch client.status {
+            case .ready:
+                // Keep the "restart Claude Desktop" reminder visible after Connect,
+                // since the row flips to ready the moment the config is written.
+                if let result = model.setupResult, result.clientID == client.id {
+                    StatusNote(symbol: result.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
+                               tint: result.isError ? .orange : .green, text: result.message)
                 }
 
             case .notInstalled:
-                Text("Not installed on this Mac.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                EmptyView()
 
             case .pointsElsewhere(let command):
                 // Almost always a config left over from a DerivedData build, which
                 // fails only when the user next tries to use it.
-                StatusNote(symbol: "exclamationmark.triangle.fill", tint: .orange,
-                           text: "Configured, but pointing at another copy:")
                 Text(command)
                     .font(.system(.caption2, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .help(command)
                 setupActions(for: client)
 
             case .notConfigured:
@@ -383,7 +383,7 @@ struct MenuContent: View {
         HStack(spacing: 6) {
             Button(isRepair ? "Fix Connection" : "Connect \(client.name)") { model.connect(client) }
                 .controlSize(.small)
-                .buttonStyle(.borderedProminent)
+                .panelButton(prominent: true)
                 .disabled(isConnecting)
             if isConnecting {
                 ProgressView().controlSize(.mini)
@@ -408,144 +408,77 @@ struct MenuContent: View {
         }
     }
 
-    private func icon(for status: ClientSetup.Status) -> String {
-        switch status {
-        case .ready: return "checkmark.circle.fill"
-        case .pointsElsewhere: return "exclamationmark.triangle.fill"
-        case .notConfigured: return "circle.dashed"
-        case .notInstalled: return "minus.circle"
-        }
-    }
-
-    private func tint(for status: ClientSetup.Status) -> Color {
-        switch status {
-        case .ready: return .green
-        case .pointsElsewhere: return .orange
-        case .notConfigured: return .orange
-        case .notInstalled: return .secondary
-        }
-    }
-
-    private func label(for status: ClientSetup.Status) -> String {
-        switch status {
-        case .ready: return "connected to this app"
-        case .pointsElsewhere: return "wrong path"
-        case .notConfigured: return "not set up"
-        case .notInstalled: return "not installed"
-        }
-    }
-
-    // MARK: Clients
-
-    private var clients: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                sectionTitle("Connected Clients")
-                Spacer()
-                Text("\(log.clientGroups.count)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-
-            if log.clients.isEmpty {
-                Text("None. Point an AI client at this app to connect.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(log.clientGroups) { group in
-                    HStack(spacing: 6) {
-                        Circle().fill(.green).frame(width: 6, height: 6)
-                            .accessibilityHidden(true)
-                        Text(group.title)
-                        Spacer()
-                        // This row is where per-client allow/deny will live. The
-                        // connection's pid is the macbridge shim's, not the client's,
-                        // so the version is shown instead.
-                        if let version = group.sessions.first?.version, !version.isEmpty {
-                            Text(version)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-    }
-
     // MARK: Activity
 
-    /// A glanceable summary: live traffic and the last few calls.
+    /// What is happening and what just happened: calls crossing the bridge, the last
+    /// fifteen minutes as a chart, and the latest few calls in words.
     ///
-    /// The panel deliberately does not scroll: it is a status view, not a log. The
-    /// durable record is `BridgeLog`'s file, reachable from Open Log.
-    private var activity: some View {
+    /// A status view, not a log: the durable record is `BridgeLog`'s file, reachable
+    /// from Settings.
+    private var liveCard: some View {
         let rows = log.recent
-        return VStack(alignment: .leading, spacing: 6) {
-            sectionTitle("Recent Activity")
-
+        return VStack(alignment: .leading, spacing: 10) {
             BridgeTrafficView(
                 traffic: traffic,
                 alert: !model.state.isListening,
-                client: log.trafficLabel
+                client: log.trafficLabel,
+                available: Set(MacDomain.allCases.filter(model.hasAccess))
             )
+            ActivityChart(log: log)
 
             if rows.isEmpty {
-                Text("No tool calls yet.")
+                Text("Nothing yet. Ask your assistant what\u{2019}s on your calendar.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(rows) { entry in
-                    HStack(spacing: 6) {
-                        Text(entry.timeText)
-                            .font(.system(.caption2, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                        if !entry.ok {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
-                        }
-                        Text(entry.tool)
-                            .font(.system(.caption, design: .monospaced))
-                            .lineLimit(1)
-                        if entry.repeatCount > 1 {
-                            Text("×\(entry.repeatCount)")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if !entry.ok, let detail = entry.detail {
-                            // Why it failed, which the row used to keep to itself;
-                            // the whole message is a hover away.
-                            Text(detail)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                        } else if let summary = entry.summary {
-                            Text(summary)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                    }
-                    .help(entry.ok ? "" : entry.detail ?? "")
-                    // Red is the only sign of a failure on screen; say it.
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(activityLabel(entry))
-                }
-
-                if log.totalCalls > rows.count {
-                    Text("\(log.totalCalls) calls total"
-                        + (log.failedCalls > 0 ? ", \(log.failedCalls) failed" : ""))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(rows) { entry in activityRow(entry) }
                 }
             }
         }
+        .panelCard()
+    }
+
+    private func activityRow(_ entry: ActivityLog.Entry) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: entry.ok ? entry.domain?.symbol ?? "circle" : "xmark.circle.fill")
+                .font(.caption)
+                .foregroundStyle(entry.ok ? AnyShapeStyle(entry.kind.tint) : AnyShapeStyle(.red))
+                .frame(width: 16)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 5) {
+                    Text(entry.phrase)
+                        .font(.callout)
+                        .lineLimit(1)
+                    if entry.repeatCount > 1 {
+                        Text("×\(entry.repeatCount)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                // Why it failed, or what came back; the whole message is a hover away.
+                if let line = entry.ok ? entry.summary : entry.detail {
+                    Text(line)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+            Spacer(minLength: 4)
+            Text(entry.at, format: .dateTime.hour().minute())
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .help(entry.ok ? "\(entry.tool) · \(entry.client)" : entry.detail ?? entry.tool)
+        // Red is the only sign of a failure on screen; say it.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(activityLabel(entry))
     }
 
     /// One activity row in words: the time, the tool, whether it failed and why.
     private func activityLabel(_ entry: ActivityLog.Entry) -> String {
-        var parts = [entry.timeText, entry.tool]
+        var parts = [entry.timeText, entry.phrase]
         if entry.repeatCount > 1 { parts.append("\(entry.repeatCount) times") }
         if entry.ok {
             if let summary = entry.summary { parts.append(summary) }
@@ -558,29 +491,138 @@ struct MenuContent: View {
 
     // MARK: Footer
 
+    private var buildLine: String {
+        let build = BuildInfo.current
+        // An unstamped build's line already opens with the version.
+        return build.number == nil ? build.displayLine : "\(MacBridge.version) · \(build.displayLine)"
+    }
+
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("This app's binary, which clients invoke:")
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            HStack(spacing: 8) {
+                Button("Settings…") { settings.open() }
+                Button("About") { AboutWindow.show() }
+                    .accessibilityLabel("About MacBridge")
+                Spacer()
+                Button("Quit") { NSApplication.shared.terminate(nil) }
+                    .accessibilityLabel("Quit MacBridge")
+            }
+            .controlSize(.small)
+            .panelButton()
+            // Which build is running, in plain sight: after an install, this is
+            // how to tell the new copy from an old one still in the menu bar.
+            Text(buildLine)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-            Text(model.shimPath)
-                .font(.system(.caption2, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
                 .lineLimit(1)
-                .truncationMode(.middle)
+                .minimumScaleFactor(0.85)
+                .textSelection(.enabled)
+        }
+    }
+}
 
-            Divider()
+/// The last fifteen minutes of calls as stacked bars, oldest on the left, in the same
+/// colours as the cars: blue reads, orange changes, red deletes and failures.
+private struct ActivityChart: View {
+    @ObservedObject var log: ActivityLog
 
-            HStack {
-                Button("About MacBridge") { AboutWindow.show() }
-                    .controlSize(.small)
-                Button("Settings…") { settings.open() }
-                    .controlSize(.small)
-                Spacer()
-                Button("Quit MacBridge") { NSApplication.shared.terminate(nil) }
-                    .controlSize(.small)
+    private static let bars = 45
+    private static let height: CGFloat = 22
+
+    var body: some View {
+        // Slides along while the panel is open even when nothing is called.
+        TimelineView(.periodic(from: .now, by: 10)) { context in
+            // A call can land after the timeline's own date; never drop the newest.
+            let now = max(context.date, log.marks.last?.at ?? context.date)
+            let slices = ActivityTimeline.slices(
+                of: log.marks, now: now, window: ActivityLog.chartWindow, count: Self.bars)
+            let total = slices.reduce(0) { $0 + $1.total }
+            VStack(spacing: 3) {
+                Canvas { canvas, size in draw(slices, in: canvas, size: size) }
+                    .frame(height: Self.height)
+                HStack {
+                    Text("15 min ago")
+                    Spacer()
+                    Text(total == 0 ? "Quiet" : "\(total) call\(total == 1 ? "" : "s")")
+                    Spacer()
+                    Text("Now")
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Last 15 minutes")
+            .accessibilityValue(total == 1 ? "1 call" : "\(total) calls")
+        }
+    }
+
+    private func draw(_ slices: [ActivityTimeline.Slice], in canvas: GraphicsContext, size: CGSize) {
+        let step = size.width / CGFloat(Self.bars)
+        let width = step * 0.6
+        // At least four calls to the full height, so one call isn't a skyscraper.
+        let peak = CGFloat(max(slices.map(\.total).max() ?? 0, 4))
+        for (index, slice) in slices.enumerated() {
+            let x = CGFloat(index) * step + (step - width) / 2
+            // A quiet slice keeps a dot on the baseline, so the axis is always visible.
+            guard slice.total > 0 else {
+                let dot = CGRect(x: x, y: size.height - 2, width: width, height: 2)
+                canvas.fill(Path(roundedRect: dot, cornerRadius: 1), with: .style(.quaternary))
+                continue
+            }
+            var column = canvas
+            let full = max(CGFloat(slice.total) / peak * size.height, 4)
+            column.clip(to: Path(roundedRect: CGRect(x: x, y: size.height - full, width: width, height: full),
+                                 cornerRadius: width / 3))
+            var y = size.height
+            for kind in ActivityTimeline.Kind.allCases where slice.count(kind) > 0 {
+                let part = full * CGFloat(slice.count(kind)) / CGFloat(slice.total)
+                y -= part
+                column.fill(Path(CGRect(x: x, y: y, width: width, height: part)), with: .color(kind.color))
+            }
+        }
+    }
+}
+
+private extension ActivityTimeline.Kind {
+    var color: Color {
+        switch self {
+        case .read: return .blue
+        case .write: return .orange
+        case .destructive, .failed: return .red
+        }
+    }
+}
+
+private extension ActivityLog.Kind {
+    /// The colour of this kind of call, as its car on the bridge has.
+    var tint: Color {
+        switch self {
+        case .read: return .blue
+        case .write: return .orange
+        case .destructive: return .red
+        case .connection: return .secondary
+        }
+    }
+}
+
+private extension View {
+    /// A section set apart on a plain fill. Not glass: the panel is already a glass
+    /// surface on macOS 26 and later, and content on it takes fills, not more glass.
+    func panelCard(tint: Color? = nil) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return padding(10)
+            .background(tint.map { AnyShapeStyle($0.opacity(0.12)) } ?? AnyShapeStyle(.quaternary.opacity(0.5)), in: shape)
+            .overlay(shape.strokeBorder(tint.map { AnyShapeStyle($0.opacity(0.45)) } ?? AnyShapeStyle(.separator), lineWidth: 0.5))
+    }
+
+    /// The system's glass buttons on macOS 26 and later, bordered ones before.
+    @ViewBuilder
+    func panelButton(prominent: Bool = false) -> some View {
+        if #available(macOS 26, *) {
+            if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
+        } else {
+            if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
         }
     }
 }

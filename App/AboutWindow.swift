@@ -84,8 +84,8 @@ struct AboutView: View {
 
             Text("""
                 MacBridge connects AI assistants, such as Claude Code and Claude \
-                Desktop, to your Mac's Calendar and Reminders through the Model \
-                Context Protocol. You grant Calendar and Reminders access once, to \
+                Desktop, to your Mac's Calendar, Reminders and Contacts through the Model \
+                Context Protocol. You grant access once, to \
                 this app, and every assistant goes through it. The menu bar shows \
                 what each one is doing.
                 """)

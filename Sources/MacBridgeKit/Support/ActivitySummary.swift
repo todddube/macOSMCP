@@ -24,6 +24,9 @@ public enum ActivitySummary {
         ("lists", "list", "lists"),
         ("reminders", "reminder", "reminders"),
         ("slots", "slot", "slots"),
+        ("contacts", "contact", "contacts"),
+        ("groups", "group", "groups"),
+        ("birthdays", "birthday", "birthdays"),
     ]
 
     /// Verbs a write tool reports, in the order they should be preferred.
@@ -38,6 +41,16 @@ public enum ActivitySummary {
     ///   menu-bar list, which lives in memory on the user's own screen, keeps them.
     public static func summarize(_ result: Value, includeTitles: Bool = true) -> String? {
         guard let fields = result.objectValue else { return nil }
+
+        // A bulk update has no single title; say how many went through.
+        if let updated = fields["updated_count"]?.intValue {
+            let failed = fields["failed"]?.arrayValue?.count ?? 0
+            return "updated \(updated)" + (failed > 0 ? ", \(failed) failed" : "")
+        }
+        // A time summary holds a list of calendars too, which isn't what it's about.
+        if let minutes = fields["busy_minutes"]?.intValue {
+            return "\(minutes / 60)h \(minutes % 60)m busy"
+        }
 
         // Writes: say what happened to what, which is the part worth seeing.
         for verb in verbs where fields[verb]?.boolValue == true {
@@ -77,6 +90,24 @@ public enum ActivitySummary {
             if let title = fields[key]?.objectValue?["title"]?.stringValue { return title }
         }
         return nil
+    }
+
+    // MARK: Wording for people
+
+    /// First words of tool titles, in the past tense the activity list speaks in.
+    private static let pastTense: [String: String] = [
+        "List": "Listed", "Search": "Searched", "Create": "Created", "Update": "Updated",
+        "Reschedule": "Rescheduled", "Cancel": "Cancelled", "Open": "Opened", "Find": "Found",
+        "Check": "Checked", "Summarize": "Summarized", "Complete": "Completed", "Delete": "Deleted",
+    ]
+
+    /// What a call did, for a person rather than a model: `calendar_search_events`
+    /// reads "Searched events", or "Couldn't search events" when it failed.
+    public static func phrase(tool: String, ok: Bool) -> String {
+        let title = ToolRegistry.title(of: tool)
+        guard title != tool, let verb = title.split(separator: " ").first.map(String.init) else { return tool }
+        let rest = title.dropFirst(verb.count).lowercased()
+        return ok ? (pastTense[verb] ?? verb) + rest : "Couldn\u{2019}t " + verb.lowercased() + rest
     }
 
     /// `1.2s` / `340ms`, or nil when the call was too quick to be interesting.

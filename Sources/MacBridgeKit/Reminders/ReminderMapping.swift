@@ -33,8 +33,11 @@ enum ReminderMapping {
     // MARK: Reminders
 
     /// One reminder, including its `id`. `now` decides the `overdue` flag.
-    /// `details` adds each alert (`alarms`), as a single-reminder lookup returns.
-    static func reminder(_ reminder: EKReminder, now: Date = Date(), details: Bool = false) -> Value {
+    /// `details` adds each alert (`alarms`) and when it was created and changed, as a
+    /// single-reminder lookup returns; `showsModified` adds only the last.
+    static func reminder(
+        _ reminder: EKReminder, now: Date = Date(), details: Bool = false, showsModified: Bool = false
+    ) -> Value {
         var out: [String: Value] = [
             "id": .string(reminder.calendarItemIdentifier),
             "title": .string(reminder.title ?? "(no title)"),
@@ -61,6 +64,19 @@ enum ReminderMapping {
                     out["overdue"] = .bool(true)
                 }
             }
+        }
+
+        // Accounts often mirror the due date here; only a start of its own says anything.
+        if let start = reminder.startDateComponents, start.day != nil,
+           let date = Calendar.current.date(from: start),
+           date != reminder.dueDateComponents.flatMap(Calendar.current.date(from:)) {
+            out["start"] = .string(DateParsing.format(date, allDay: start.hour == nil))
+        }
+        if details, let created = reminder.creationDate {
+            out["created_at"] = .string(DateParsing.offsetDateTime.string(from: created))
+        }
+        if details || showsModified, let modified = reminder.lastModifiedDate {
+            out["modified_at"] = .string(DateParsing.offsetDateTime.string(from: modified))
         }
 
         if let completion = reminder.completionDate {

@@ -216,4 +216,16 @@ public struct DateParsing {
     public static func endOfDay(_ date: Date) -> Date {
         Calendar.current.date(bySettingHour: 23, minute: 59, second: 59, of: date) ?? date
     }
+
+    /// A parsed date read as the start of a range: a date with no time means from the
+    /// beginning of that day.
+    static func lowerBound(_ input: (date: Date, hasTime: Bool)) -> Date {
+        input.hasTime ? input.date : Calendar.current.startOfDay(for: input.date)
+    }
+
+    /// A parsed date read as the end of a range: a date with no time means through the
+    /// end of that day.
+    static func upperBound(_ input: (date: Date, hasTime: Bool)) -> Date {
+        input.hasTime ? input.date : endOfDay(input.date)
+    }
 }

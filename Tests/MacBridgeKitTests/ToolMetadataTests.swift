@@ -47,11 +47,11 @@ struct ToolMetadataTests {
         #expect(json["title"] as? String == "Cancel Event")
     }
 
-    @Test("Only the six read tools have output schemas, and they stay permissive")
+    @Test("Only the ten read tools have output schemas, and they stay permissive")
     func outputSchemaShape() throws {
         let withSchema = Set(tools.filter { $0.outputSchema != nil }.map(\.name))
         #expect(withSchema == Set(ToolMetadata.outputSchemas.keys))
-        #expect(withSchema.count == 6)
+        #expect(withSchema.count == 10)
         for tool in tools {
             guard let schema = tool.outputSchema?.objectValue else { continue }
             #expect(schema["type"]?.stringValue == "object", "'\(tool.name)'")
@@ -105,6 +105,9 @@ struct ToolMetadataTests {
             (ReminderMapping.list(list), ToolMetadata.reminderListItem),
             (ReminderMapping.reminder(reminder), ToolMetadata.reminderItem),
             (ReminderMapping.reminder(bareReminder), ToolMetadata.reminderItem),
+            (ReminderMapping.reminder(reminder, details: true), ToolMetadata.reminderItem),
+            (ContactMapping.contact(ContactFixture.full()), ToolMetadata.contactItem),
+            (ContactMapping.details(ContactFixture.full()), ToolMetadata.contactItem),
         ]
         for (value, schema) in cases {
             let problems = Self.violations(of: value, against: schema)
@@ -134,6 +137,24 @@ struct ToolMetadataTests {
             "calendar_check_conflicts": [
                 .object(["conflict": false, "conflicts": .array([]), "count": 0, "start": "a", "end": "b"]),
                 .object(["conflict": true, "conflicts": .array([event]), "count": 1, "ignored": "x"]),
+            ],
+            "calendar_summarize_time": [
+                .object(["busy_minutes": 90, "meeting_minutes": 30, "event_count": 2, "all_day_count": 1,
+                         "days": .array([.object(["date": "2026-11-20", "busy_minutes": 90, "first_start": "a", "last_end": "b"])]),
+                         "calendars": .array([.object(["calendar": "Work", "busy_minutes": 90])]),
+                         "start": "a", "end": "b", "ignored": "x"]),
+            ],
+            "contacts_search_contacts": [
+                .object(["contacts": .array([ContactMapping.details(ContactFixture.full())]), "count": 1, "total_matched": 4,
+                         "offset": 1, "query": "a", "group": "b", "truncated": true]),
+                .object(["contacts": .array([]), "count": 0]),
+            ],
+            "contacts_list_groups": [
+                .object(["groups": .array([.object(["id": "1", "name": "Family", "source": "iCloud", "member_count": 3])]), "count": 1]),
+            ],
+            "contacts_list_birthdays": [
+                .object(["birthdays": .array([.object(["id": "1", "name": "Ada", "date": "2026-12-10", "days_away": 2, "turning": 40])]),
+                         "count": 1, "within_days": 30]),
             ],
             "reminders_list_lists": [
                 .object(["lists": .array([]), "count": 0]),

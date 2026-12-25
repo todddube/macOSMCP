@@ -20,11 +20,17 @@ public actor ToolRegistry {
 
     private let calendar: CalendarService
     private let reminders: RemindersService
+    private let contacts: ContactsService
 
     /// Builds the name-to-handler table over the given services.
-    public init(calendar: CalendarService = CalendarService(), reminders: RemindersService = RemindersService()) {
+    public init(
+        calendar: CalendarService = CalendarService(),
+        reminders: RemindersService = RemindersService(),
+        contacts: ContactsService = ContactsService()
+    ) {
         self.calendar = calendar
         self.reminders = reminders
+        self.contacts = contacts
         self.handlers = [
             "calendar_list_calendars":       { _ in try await calendar.listCalendars() },
             "calendar_search_events":        { try await calendar.searchEvents($0) },
@@ -35,6 +41,7 @@ public actor ToolRegistry {
             "calendar_open_event":           { try await calendar.openEvent($0) },
             "calendar_find_available_times": { try await calendar.findAvailableTimes($0) },
             "calendar_check_conflicts":      { try await calendar.checkConflicts($0) },
+            "calendar_summarize_time":       { try await calendar.summarizeTime($0) },
             "calendar_create_calendar":      { try await calendar.createCalendar($0) },
             "calendar_update_calendar":      { try await calendar.updateCalendar($0) },
             "calendar_delete_calendar":      { try await calendar.deleteCalendar($0) },
@@ -43,12 +50,17 @@ public actor ToolRegistry {
             "reminders_search_reminders":    { try await reminders.searchReminders($0) },
             "reminders_create_reminder":     { try await reminders.createReminder($0) },
             "reminders_update_reminder":     { try await reminders.updateReminder($0) },
+            "reminders_bulk_update":         { try await reminders.bulkUpdate($0) },
             "reminders_complete_reminder":   { try await reminders.completeReminder($0) },
             "reminders_delete_reminder":     { try await reminders.deleteReminder($0) },
             "reminders_open_reminder":       { try await reminders.openReminder($0) },
             "reminders_create_list":         { try await reminders.createList($0) },
             "reminders_update_list":         { try await reminders.updateList($0) },
             "reminders_delete_list":         { try await reminders.deleteList($0) },
+
+            "contacts_search_contacts":      { try await contacts.searchContacts($0) },
+            "contacts_list_groups":          { _ in try await contacts.listGroups() },
+            "contacts_list_birthdays":       { try await contacts.listBirthdays($0) },
         ]
     }
 
@@ -61,7 +73,8 @@ public actor ToolRegistry {
     public nonisolated static func definitions() -> [Tool] { allDefinitions }
 
     private nonisolated static let allDefinitions: [Tool] =
-        (CalendarTools.definitions() + RemindersTools.definitions()).map(ToolMetadata.decorated)
+        (CalendarTools.definitions() + RemindersTools.definitions() + ContactsTools.definitions())
+        .map(ToolMetadata.decorated)
 
     /// Every tool name, in ``definitions()`` order.
     public nonisolated static var toolNames: [String] {
@@ -92,8 +105,13 @@ public actor ToolRegistry {
     }
 
     /// The domain a tool belongs to, from its name prefix; nil for an unknown name.
-    public nonisolated static func domain(of toolName: String) -> EventKitDomain? {
-        EventKitDomain.allCases.first { toolName.hasPrefix($0.toolPrefix) }
+    public nonisolated static func domain(of toolName: String) -> MacDomain? {
+        MacDomain.allCases.first { toolName.hasPrefix($0.toolPrefix) }
+    }
+
+    /// A tool's name for people, such as "Search Events"; the raw name if it's unknown.
+    public nonisolated static func title(of toolName: String) -> String {
+        ToolMetadata.titles[toolName] ?? toolName
     }
 
     // MARK: Dispatch

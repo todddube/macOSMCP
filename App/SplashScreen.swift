@@ -238,7 +238,7 @@ private struct SplashCard: View {
             }
             .modifier(Rise(shown: shown, delay: 0.12))
 
-            Text("Calendar and Reminders for your AI assistants. MacBridge lives in the menu bar.")
+            Text("Calendar, Reminders and Contacts for your AI assistants. MacBridge lives in the menu bar.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

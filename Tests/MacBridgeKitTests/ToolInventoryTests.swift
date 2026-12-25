@@ -24,11 +24,12 @@ struct ToolInventoryTests {
 
     let tools = ToolRegistry.definitions()
 
-    @Test("The expected 22 tools are present, 12 calendar and 10 reminders")
+    @Test("The expected 27 tools are present: 13 calendar, 11 reminders, 3 contacts")
     func inventorySize() {
-        #expect(tools.count == 22)
-        #expect(tools.filter { $0.name.hasPrefix("calendar_") }.count == 12)
-        #expect(tools.filter { $0.name.hasPrefix("reminders_") }.count == 10)
+        #expect(tools.count == 27)
+        #expect(tools.filter { $0.name.hasPrefix("calendar_") }.count == 13)
+        #expect(tools.filter { $0.name.hasPrefix("reminders_") }.count == 11)
+        #expect(tools.filter { $0.name.hasPrefix("contacts_") }.count == 3)
     }
 
     @Test("Tool names are unique")
@@ -83,6 +84,13 @@ struct ToolInventoryTests {
         ])
     }
 
+    @Test("Every Contacts tool only reads")
+    func contactsAreReadOnly() {
+        for tool in tools where tool.name.hasPrefix("contacts_") {
+            #expect(tool.annotations.readOnlyHint == true, "'\(tool.name)' must be read-only")
+        }
+    }
+
     @Test("Read-only tools are never also marked destructive")
     func readOnlyIsNotDestructive() {
         for tool in tools where tool.annotations.readOnlyHint == true {
@@ -97,7 +105,7 @@ struct ToolInventoryTests {
         for tool in tools where tool.annotations.readOnlyHint != true {
             let properties = tool.inputSchema.objectValue?["properties"]?.objectValue ?? [:]
             let required = Set(tool.inputSchema.objectValue?["required"]?.arrayValue?.compactMap(\.stringValue) ?? [])
-            for key in ["event_id", "reminder_id"] where properties[key] != nil {
+            for key in ["event_id", "reminder_id", "reminder_ids"] where properties[key] != nil {
                 #expect(required.contains(key), "'\(tool.name)' should require '\(key)'")
             }
         }

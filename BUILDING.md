@@ -212,11 +212,11 @@ The entitlements, and why:
 
 | Setting | Value | Why |
 |---|---|---|
-| `com.apple.security.personal-information.calendars` / `.reminders` | true | Required under the hardened runtime. Without them macOS never shows a permission prompt, and says nothing. |
+| `com.apple.security.personal-information.calendars` / `.reminders` / `.addressbook` | true | Required under the hardened runtime. Without them macOS never shows a permission prompt, and says nothing. |
 | Hardened runtime | on | Required for notarization. |
 | App Sandbox | off | The bridge socket lives at a fixed Application Support path, so a shim started by any client can find it. |
 | `get-task-allow` | stripped in Release | Xcode adds it when signing for development; notarization rejects it. |
-| Usage strings | Calendars, Reminders | Without one, macOS denies access without prompting. |
+| Usage strings | Calendars, Reminders, Contacts | Without one, macOS denies access without prompting. |
 
 ## Dependencies
 

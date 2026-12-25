@@ -8,7 +8,6 @@
 //
 
 import AppKit
-import EventKit
 import Foundation
 import MCP
 import MacBridgeKit
@@ -16,7 +15,7 @@ import SwiftUI
 
 /// Owns the bridge server and everything the menu displays.
 ///
-/// The app is the only process that touches EventKit, which is what makes a single
+/// The app is the only process that touches EventKit and Contacts, which is what makes a single
 /// TCC grant against MacBridge.app cover every AI client.
 @MainActor
 final class AppModel: ObservableObject {
@@ -34,7 +33,7 @@ final class AppModel: ObservableObject {
     }
 
     @Published private(set) var state: ServerState = .stopped
-    @Published private(set) var permissions: [EventKitDomain: EKAuthorizationStatus] = [:]
+    @Published private(set) var permissions: [MacDomain: AccessStatus] = [:]
     @Published private(set) var clientSetup: [ClientSetup] = []
     /// The outcome of the last Connect button, shown under that client's row.
     @Published private(set) var setupResult: SetupResult?
@@ -69,10 +68,6 @@ final class AppModel: ObservableObject {
     /// disconnect after it are never handled the other way round.
     private var eventContinuation: AsyncStream<BridgeServer.Event>.Continuation?
     private var eventTask: Task<Void, Never>?
-
-    /// One store, used only for permission checks and requests. The services in
-    /// MacBridgeKit hold their own.
-    private let permissionStore = EKEventStore()
 
     /// Reads permissions and client setup; the server waits for ``start()``.
     init() {
@@ -228,10 +223,11 @@ final class AppModel: ObservableObject {
                 detail: detail, summary: summary, duration: duration
             )
             log.noteOutcome(of: client, ok: ok)
+            let domain = ToolRegistry.domain(of: tool)
             switch ActivityLog.Kind.of(tool: tool) {
-            case .read: traffic.send(.read, ok: ok)
-            case .destructive: traffic.send(.destructive, ok: ok)
-            case .write, .connection: traffic.send(.write, ok: ok)
+            case .read: traffic.send(.read, ok: ok, domain: domain)
+            case .destructive: traffic.send(.destructive, ok: ok, domain: domain)
+            case .write, .connection: traffic.send(.write, ok: ok, domain: domain)
             }
             // A denied or failed call is often a missing permission; keep the menu
             // honest without the user having to reopen it.
@@ -253,14 +249,15 @@ final class AppModel: ObservableObject {
     /// One indicator per known client, in `ClientSetup.detect` order: Claude Code,
     /// then Claude Desktop. Drawn as the dots under the menu-bar icon.
     var clientHealth: [(client: ClientSetup, health: ClientHealth)] {
-        let missing = EventKitDomain.allCases.filter { !hasAccess($0) }.map(\.displayName)
+        // Contacts is optional, so leaving it out isn't something to warn about.
+        let missing = MacDomain.required.filter { !hasAccess($0) }.map(\.displayName)
         return clientSetup.map { client in
             let health = ClientHealth.evaluate(
                 setup: client.status,
                 connected: log.clients.contains { $0.name == client.name },
                 bridgeListening: state.isListening,
                 missingDomains: missing,
-                totalDomains: EventKitDomain.allCases.count,
+                totalDomains: MacDomain.required.count,
                 lastCallFailed: log.clientsWithFailedLastCall.contains(client.name)
             )
             return (client, health)
@@ -320,7 +317,7 @@ final class AppModel: ObservableObject {
 
         lines.append("")
         lines.append("Permissions")
-        for domain in EventKitDomain.allCases {
+        for domain in MacDomain.allCases {
             lines.append("  \(domain.displayName): \(statusText(domain))")
         }
 
@@ -421,22 +418,21 @@ final class AppModel: ObservableObject {
 
     /// Re-read TCC status for every domain. Never prompts.
     func refreshPermissions() {
-        var next: [EventKitDomain: EKAuthorizationStatus] = [:]
-        for domain in EventKitDomain.allCases {
-            next[domain] = EventKitAuthorization.status(for: domain)
+        var next: [MacDomain: AccessStatus] = [:]
+        for domain in MacDomain.allCases {
+            next[domain] = DomainAccess.status(for: domain)
         }
         permissions = next
     }
 
     /// Whether the last refresh saw full access for `domain`.
-    func hasAccess(_ domain: EventKitDomain) -> Bool {
-        guard let status = permissions[domain] else { return false }
-        return EventKitAuthorization.hasFullAccess(status)
+    func hasAccess(_ domain: MacDomain) -> Bool {
+        permissions[domain] == .granted
     }
 
     /// A short word for `domain`'s last-seen status, for the panel.
-    func statusText(_ domain: EventKitDomain) -> String {
-        EventKitAuthorization.statusDescription(permissions[domain] ?? .notDetermined)
+    func statusText(_ domain: MacDomain) -> String {
+        (permissions[domain] ?? .notDetermined).label
     }
 
     /// A claim on the app being a regular (Dock) app; see ``holdRegularPolicy()``.
@@ -470,29 +466,29 @@ final class AppModel: ObservableObject {
     }
 
     /// Whether macOS policy, not the user, controls `domain`'s access.
-    func isRestricted(_ domain: EventKitDomain) -> Bool {
-        permissions[domain].map(EventKitAuthorization.isRestricted) ?? false
+    func isRestricted(_ domain: MacDomain) -> Bool {
+        permissions[domain] == .restricted
     }
 
     /// Prompt for a domain, or send the user to System Settings if macOS will no
     /// longer prompt — once denied, only the user can reverse it.
-    func requestAccess(to domain: EventKitDomain) {
+    func requestAccess(to domain: MacDomain) {
         // Read the live status rather than the cached dictionary, which may predate a
         // change made in System Settings while the panel sat open.
-        let status = EventKitAuthorization.status(for: domain)
+        let status = DomainAccess.status(for: domain)
         BridgeLog.info(
             "Grant pressed for \(domain.displayName); current status: "
-                + EventKitAuthorization.statusDescription(status),
+                + status.label,
             category: .permissions
         )
 
-        if EventKitAuthorization.isRestricted(status) {
+        if status == .restricted {
             // A profile controls this; System Settings would show a switch the user
             // can't change. The panel says so instead of offering Grant.
             BridgeLog.info("\(domain.displayName) is restricted by policy", category: .permissions)
             return
         }
-        guard EventKitAuthorization.canPrompt(status) else {
+        guard status.canPrompt else {
             // Once macOS has a decision on record it will never prompt again, so the
             // only route left is System Settings.
             BridgeLog.info(
@@ -510,12 +506,9 @@ final class AppModel: ObservableObject {
         let hold = holdRegularPolicy()
 
         Task { @MainActor in
-            // A store created before the grant can keep serving the old answer, so the
-            // request gets a fresh one.
-            let store = EKEventStore()
             do {
                 // No time limit: someone is reading the prompt this opened.
-                try await EventKitAuthorization.ensureAccess(to: domain, store: store, timeout: nil)
+                try await DomainAccess.request(domain, timeout: nil)
                 BridgeLog.info("\(domain.displayName) granted", category: .permissions)
             } catch {
                 BridgeLog.warning(
@@ -525,7 +518,7 @@ final class AppModel: ObservableObject {
                 // macOS offers the upgrade from write-only once. Declined, it stays
                 // write-only and later requests return at once with no prompt, so
                 // Grant would look dead again; System Settings is the way forward.
-                if EventKitAuthorization.status(for: domain).rawValue == 4 {
+                if DomainAccess.status(for: domain) == .writeOnly {
                     openPrivacySettings(for: domain)
                 }
             }
@@ -539,11 +532,12 @@ final class AppModel: ObservableObject {
     /// The URL scheme changed when System Preferences became System Settings, and a
     /// scheme the current macOS does not recognise simply does nothing — no error, no
     /// window — so both forms are tried and the outcome is logged rather than assumed.
-    func openPrivacySettings(for domain: EventKitDomain) {
+    func openPrivacySettings(for domain: MacDomain) {
         let anchor: String
         switch domain {
         case .calendar: anchor = "Privacy_Calendars"
         case .reminders: anchor = "Privacy_Reminders"
+        case .contacts: anchor = "Privacy_Contacts"
         }
 
         let candidates = [

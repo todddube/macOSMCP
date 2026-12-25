@@ -11,8 +11,8 @@ import AppKit
 import MacBridgeKit
 import SwiftUI
 
-/// MacBridge — a menu-bar-only app that serves macOS Calendar and Reminders to AI
-/// clients over MCP.
+/// MacBridge — a menu-bar-only app that serves macOS Calendar, Reminders and Contacts
+/// to AI clients over MCP.
 ///
 /// `LSUIElement` is set in Info.plist, so there is no Dock icon and no window: the
 /// menu bar is the whole interface. The bridge server starts and stops with the
@@ -131,7 +131,7 @@ struct MenuBarLabel: View {
     private var isAlert: Bool {
         switch model.state {
         case .listening:
-            return !EventKitDomain.allCases.allSatisfy { model.hasAccess($0) }
+            return !MacDomain.required.allSatisfy { model.hasAccess($0) }
         case .stopped, .failed:
             return true
         }

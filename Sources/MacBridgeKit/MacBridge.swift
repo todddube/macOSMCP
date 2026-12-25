@@ -13,11 +13,11 @@ import Foundation
 public enum MacBridge {
     public static let serverName = "macbridge"
     /// Must match MARKETING_VERSION in project.yml; `VersionTests` fails if they drift.
-    public static let version = "0.9.6"
+    public static let version = "0.9.7"
 
     /// The day `version` was cut, as YYYY-MM-DD. Bump it with `version`; `VersionTests`
     /// checks it against the newest entry in the README's version history.
-    public static let releaseDate = "2026-12-22"
+    public static let releaseDate = "2026-12-25"
 
     /// The release date for people, in their locale: "November 20, 2026".
     /// Read and written in UTC, so no time zone moves it to another day. Falls back
@@ -35,7 +35,7 @@ public enum MacBridge {
         return day.formatted(style)
     }
 
-    /// Version and release date together, as people see it: "0.9.6 · December 22, 2026".
+    /// Version and release date together, as people see it: "0.9.7 · December 25, 2026".
     public static var versionWithDate: String {
         "\(version) · \(releaseDateText)"
     }
@@ -46,7 +46,8 @@ public enum MacBridge {
     /// Kept short on purpose — the per-tool descriptions carry the detail, and
     /// duplicating them here only invites the two to drift apart.
     public static let instructions = """
-        Read and manage the user's macOS Calendar and Reminders on this Mac, through EventKit.
+        Read and manage the user's macOS Calendar and Reminders on this Mac, and look up \
+        people in their Contacts (read-only).
 
         Start by listing: calendar_list_calendars or reminders_list_lists, so you refer to real \
         calendars and lists. Read with calendar_search_events and reminders_search_reminders — each \
@@ -58,7 +59,10 @@ public enum MacBridge {
 
         Before proposing a meeting slot, call calendar_find_available_times rather than reading \
         events and reasoning about the gaps yourself. Before booking a time the user named, call \
-        calendar_check_conflicts.
+        calendar_check_conflicts. For how busy a range is, call calendar_summarize_time.
+
+        For a person's phone, email or birthday call contacts_search_contacts or \
+        contacts_list_birthdays. To change several reminders alike, call reminders_bulk_update once.
 
         Three tools destroy data and cannot be undone: calendar_cancel_event, \
         calendar_delete_calendar and reminders_delete_list (the last two also delete everything on \

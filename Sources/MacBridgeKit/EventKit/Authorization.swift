@@ -161,7 +161,7 @@ public enum EventKitAuthorization {
                         "\(domain.displayName) access request unanswered after \(Int(timeout ?? 0))s",
                         category: .permissions
                     )
-                    throw MacBridgeError.accessPending(domain: domain, seconds: Int(timeout ?? 0))
+                    throw MacBridgeError.accessPending(domain: domain.macDomain, seconds: Int(timeout ?? 0))
                 }
                 // The returned Bool is the one thing that tells a lagging status
                 // apart from a real refusal, so it is logged (no user data).
@@ -188,11 +188,17 @@ public enum EventKitAuthorization {
 
         guard hasFullAccess(current) else {
             throw MacBridgeError.accessDenied(
-                domain: domain,
+                domain: domain.macDomain,
                 status: statusDescription(current),
                 underlying: requestError
             )
         }
+    }
+
+    /// ``ensureAccess(to:store:timeout:)`` on a store made for the request, for **Grant**
+    /// and `doctor`: one created before the grant can keep serving the old answer.
+    public static func request(_ domain: EventKitDomain, timeout: TimeInterval?) async throws {
+        try await ensureAccess(to: domain, store: EKEventStore(), timeout: timeout)
     }
 
     /// How long to wait for macOS to answer an access request.

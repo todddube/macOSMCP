@@ -67,6 +67,33 @@ public enum FreeBusy {
         return result
     }
 
+    /// Minutes covered by `intervals`, with overlapping time counted once.
+    public static func minutes(in intervals: [DateInterval]) -> Int {
+        Int((merge(intervals).reduce(0) { $0 + $1.duration } / 60).rounded())
+    }
+
+    /// The busy time on each day that has any, in order. An interval that runs past
+    /// midnight is split between its days.
+    public static func busyDays(
+        _ intervals: [DateInterval], calendar: Calendar = .current
+    ) -> [(date: Date, minutes: Int, first: Date, last: Date)] {
+        var byDay: [Date: [DateInterval]] = [:]
+        for interval in merge(intervals) {
+            var cursor = interval.start
+            while cursor < interval.end {
+                let day = calendar.startOfDay(for: cursor)
+                guard let next = calendar.date(byAdding: .day, value: 1, to: day), next > cursor else { break }
+                let end = min(next, interval.end)
+                byDay[day, default: []].append(DateInterval(start: cursor, end: end))
+                cursor = end
+            }
+        }
+        return byDay.keys.sorted().compactMap { day in
+            guard let parts = byDay[day], let first = parts.first?.start, let last = parts.last?.end else { return nil }
+            return (day, minutes(in: parts), first, last)
+        }
+    }
+
     /// `end`, pulled back to `maxDays` after `start` when it is further out.
     ///
     /// Without a cap, `end_date: "+999999d"` would build millions of daily windows

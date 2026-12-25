@@ -7,7 +7,6 @@
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
 
-import EventKit
 import Foundation
 import MCP
 import MacBridgeKit
@@ -49,7 +48,7 @@ func log(_ message: String, isError: Bool = false, persisted: String? = nil) {
 /// Print `--help`, including the license and credits footer, to stdout.
 func printUsage() {
     print("""
-        macbridge \(MacBridge.version) — bridge AI clients to macOS Calendar & Reminders
+        macbridge \(MacBridge.version) — bridge AI clients to macOS Calendar, Reminders & Contacts
 
         USAGE
           macbridge mcp                Serve MCP over stdio, via MacBridge.app (what clients run)
@@ -84,22 +83,20 @@ func runDoctor(requestAccess: Bool) async {
     print("MacBridge \(MacBridge.version)" + (BuildInfo.current.summary.isEmpty ? "" : " (\(BuildInfo.current.summary))"))
 
     print("\nPermissions")
-    // A fresh store per domain: requesting access mutates the store's state, and
-    // doctor should not leave a half-authorised store behind.
-    for domain in EventKitDomain.allCases {
-        let store = EKEventStore()
-        var status = EventKitAuthorization.status(for: domain)
+    for domain in MacDomain.allCases {
+        var status = DomainAccess.status(for: domain)
 
-        if requestAccess, EventKitAuthorization.canPrompt(status) {
-            try? await EventKitAuthorization.ensureAccess(to: domain, store: store)
-            status = EventKitAuthorization.status(for: domain)
+        if requestAccess, status.canPrompt {
+            // The outcome is read back and printed just below.
+            try? await DomainAccess.request(domain, timeout: EventKitAuthorization.requestTimeout)
+            status = DomainAccess.status(for: domain)
         }
 
-        let mark = EventKitAuthorization.hasFullAccess(status) ? "ok  " : "--  "
+        let mark = status == .granted ? "ok  " : "--  "
         let label = domain.displayName.padding(toLength: 12, withPad: " ", startingAt: 0)
-        print("  \(mark)\(label) \(EventKitAuthorization.statusDescription(status))")
+        print("  \(mark)\(label) \(status.label)\(domain.isRequired ? "" : " (optional)")")
 
-        if EventKitAuthorization.canPrompt(status) && !requestAccess {
+        if status.canPrompt && !requestAccess {
             print("      run `macbridge doctor --request` to prompt for access")
         }
         if status == .denied || status == .restricted {
@@ -156,7 +153,7 @@ func runDoctor(requestAccess: Bool) async {
 
     let definitions = ToolRegistry.definitions()
     print("\nTools")
-    for domain in EventKitDomain.allCases {
+    for domain in MacDomain.allCases {
         print("  \(definitions.filter { $0.name.hasPrefix(domain.toolPrefix) }.count) \(domain.rawValue)")
     }
     print("  \(definitions.count) total, \(ToolRegistry.destructiveToolNames.count) destructive")

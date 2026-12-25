@@ -31,6 +31,16 @@ final class ActivityLog: ObservableObject {
             if ToolRegistry.isReadOnly(tool) { return .read }
             return .write
         }
+
+        /// How the panel's chart counts a call of this kind.
+        func chartKind(ok: Bool) -> ActivityTimeline.Kind {
+            guard ok else { return .failed }
+            switch self {
+            case .read: return .read
+            case .destructive: return .destructive
+            case .write, .connection: return .write
+            }
+        }
     }
 
     /// One row: a tool call, or a client connecting or leaving.
@@ -48,6 +58,12 @@ final class ActivityLog: ObservableObject {
         /// Consecutive identical calls are counted rather than repeated.
         var repeatCount: Int = 1
 
+        /// Which app's data the call was about; nil for a connection.
+        var domain: MacDomain? { ToolRegistry.domain(of: tool) }
+
+        /// The call in words: "Searched events".
+        var phrase: String { ActivitySummary.phrase(tool: tool, ok: ok) }
+
         var timeText: String { Entry.timeFormatter.string(from: at) }
 
         private static let timeFormatter: DateFormatter = {
@@ -59,6 +75,13 @@ final class ActivityLog: ObservableObject {
 
     /// Newest first, so the panel reads top-down without reversing on every render.
     @Published private(set) var entries: [Entry] = []
+    /// Every call of the last ``chartWindow``, for the panel's chart. Separate from
+    /// ``entries``, which folds repeats into one row and so loses when each happened.
+    private(set) var marks: [ActivityTimeline.Mark] = []
+    /// How far back the panel's chart goes.
+    static let chartWindow: TimeInterval = 15 * 60
+    private static let maxMarks = 5_000
+
     @Published private(set) var clients: [ClientIdentity] = []
     @Published private(set) var totalCalls = 0
     @Published private(set) var failedCalls = 0
@@ -130,6 +153,12 @@ final class ActivityLog: ObservableObject {
             at: Date(), client: client, tool: tool, ok: ok,
             detail: detail, summary: summary, duration: duration, kind: kind
         )
+
+        marks.append(ActivityTimeline.Mark(at: entry.at, kind: kind.chartKind(ok: ok)))
+        if let first = marks.first, marks.count > Self.maxMarks || entry.at.timeIntervalSince(first.at) > Self.chartWindow {
+            marks.removeAll { entry.at.timeIntervalSince($0.at) > Self.chartWindow }
+            marks = Array(marks.suffix(Self.maxMarks))
+        }
 
         totalCalls += 1
         if !ok { failedCalls += 1 }

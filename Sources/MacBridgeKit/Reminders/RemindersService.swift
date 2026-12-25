@@ -187,6 +187,11 @@ public actor RemindersService {
             reminders = reminders.filter { priorityFilter.contains(ReminderMapping.priorityLabel($0.priority)) }
         }
 
+        let changedAfter = try args.optionalDate("changed_after").map(DateParsing.lowerBound)
+        if let changedAfter {
+            reminders = reminders.filter { ($0.lastModifiedDate ?? $0.creationDate).map { $0 >= changedAfter } ?? false }
+        }
+
         reminders.sort { lhs, rhs in
             switch sortBy {
             case "priority":
@@ -216,7 +221,7 @@ public actor RemindersService {
         let page = reminders.dropFirst(offset).prefix(limit)
 
         var out: [String: Value] = [
-            "reminders": .array(page.map { ReminderMapping.reminder($0, now: now) }),
+            "reminders": .array(page.map { ReminderMapping.reminder($0, now: now, showsModified: changedAfter != nil) }),
             "count": .int(page.count),
             "total_matched": .int(total),
         ]
@@ -258,6 +263,7 @@ public actor RemindersService {
     public func createReminder(_ args: Arguments) async throws -> Value {
         try await ensureAccess()
 
+        let alerts = try CalendarService.requestedAlarmMinutes(args, creating: true)
         let reminder = EKReminder(eventStore: store)
         reminder.title = try args.requiredString("title")
 
@@ -279,10 +285,15 @@ public actor RemindersService {
             setDue(due, on: reminder)
             // Without an alarm a timed reminder never actually notifies, which is
             // almost never what someone asking for a due time wants.
-            if due.hasTime, try args.bool("alarm", default: true) {
+            if alerts == nil, due.hasTime, try args.bool("alarm", default: true) {
                 reminder.addAlarm(EKAlarm(absoluteDate: due.date))
             }
         }
+        if let start = try args.optionalDate("start") {
+            Self.setStart(start, on: reminder)
+            try requireStartBeforeDue(reminder)
+        }
+        if let alerts { try Self.setAlerts(minutesBefore: alerts, on: reminder) }
         if let notes = args.optionalString("notes") { reminder.notes = notes }
         if let url = try args.optionalURL("url") { reminder.url = url }
         if let priority = try ReminderMapping.parsePriority(args) { reminder.priority = priority }
@@ -307,27 +318,36 @@ public actor RemindersService {
         try await ensureAccess()
 
         let reminder = try fetchReminder(args)
+        do {
+            try applyUpdate(args, to: reminder)
+            try save(reminder)
+        } catch {
+            // Drop the unsaved change, or a later save could carry it along.
+            reminder.reset()
+            throw error
+        }
+
+        return .object([
+            "updated": .bool(true),
+            "reminder": ReminderMapping.reminder(reminder),
+        ])
+    }
+
+    /// Everything `reminders_update_reminder` changes, short of saving it. Can throw
+    /// partway, so the caller resets the reminder on failure.
+    private func applyUpdate(_ args: Arguments, to reminder: EKReminder) throws {
+        let alerts = try CalendarService.requestedAlarmMinutes(args)
 
         if let title = args.optionalString("title") { reminder.title = title }
 
         if let requestedDue = try args.clearableDate("due") {
-            let oldDue = dueDate(reminder)
-            if let due = requestedDue {
-                setDue(due, on: reminder)
-
-                // The old due-time alarm has to go with the old due date, or
-                // "move my 2pm reminder to 5pm" keeps notifying at 2pm and never
-                // fires at 5pm.
-                removeDueAlarms(from: reminder, oldDue: oldDue, includingRelative: false)
-                if due.hasTime, try args.bool("alarm", default: true),
-                   !(reminder.alarms ?? []).contains(where: { $0.absoluteDate == due.date }) {
-                    reminder.addAlarm(EKAlarm(absoluteDate: due.date))
-                }
-            } else {
-                reminder.dueDateComponents = nil
-                removeDueAlarms(from: reminder, oldDue: oldDue, includingRelative: true)
-            }
+            Self.moveDue(to: requestedDue, on: reminder, alarmAtDue: try args.bool("alarm", default: true))
         }
+        if let start = try args.clearableDate("start") {
+            Self.setStart(start, on: reminder)
+            try requireStartBeforeDue(reminder)
+        }
+        if let alerts { try Self.setAlerts(minutesBefore: alerts, on: reminder) }
         if let notes = args.clearableString("notes") {
             reminder.notes = notes.isEmpty ? nil : notes
         }
@@ -361,13 +381,108 @@ public actor RemindersService {
             // already in that state isn't refused.
             if args.contains("due"), reminder.hasRecurrenceRules { try requireDueForRepeat(reminder) }
         }
+    }
 
-        try save(reminder)
+    // MARK: - reminders_bulk_update
 
-        return .object([
-            "updated": .bool(true),
-            "reminder": ReminderMapping.reminder(reminder),
-        ])
+    /// The most reminders one `reminders_bulk_update` call changes.
+    static let maxBulk = 100
+
+    /// `reminders_bulk_update`: the same change to several reminders, saved one by one
+    /// so one that can't be changed doesn't undo the rest. Reports each failure, and
+    /// throws the first when nothing could be changed at all.
+    public func bulkUpdate(_ args: Arguments) async throws -> Value {
+        // Everything is checked before the first save: a typo must not leave half the
+        // reminders changed.
+        guard let given = try args.clearableStringList("reminder_ids"), !given.isEmpty else {
+            throw MacBridgeError.missingArgument("reminder_ids")
+        }
+        var seen = Set<String>()
+        let ids = given.filter { seen.insert($0).inserted }
+        guard ids.count <= Self.maxBulk else {
+            throw MacBridgeError.invalidArgument(name: "reminder_ids", reason: "at most \(Self.maxBulk) at a time")
+        }
+        let due = try args.clearableDate("due")
+        let priority = try ReminderMapping.parsePriority(args)
+        let completed = try args.optionalBool("completed")
+        let listName = args.optionalString("list")
+        guard due != nil || priority != nil || completed != nil || listName != nil else {
+            throw MacBridgeError.invalidArgument(
+                name: "reminder_ids", reason: "say what to change: pass due, list, priority or completed"
+            )
+        }
+
+        try await ensureAccess()
+        let list = try listName.map { name -> EKCalendar in
+            let found = try CalendarResolution.resolve(
+                identifier: name, among: CalendarResolution.reminderCalendars(in: store), kind: "reminder list"
+            )
+            try CalendarResolution.requireWritable(found, kind: "reminder list")
+            return found
+        }
+
+        var updated: [Value] = []
+        var failed: [Value] = []
+        var firstError: Error?
+        for id in ids {
+            do {
+                let reminder = try fetchReminder(Arguments(["reminder_id": .string(id)]))
+                do {
+                    if let due {
+                        let alarmAtDue = Self.wantsAlertAtNewDue(reminder)
+                        Self.moveDue(to: due.map { Self.keepingTime($0, of: reminder) }, on: reminder, alarmAtDue: alarmAtDue)
+                        if reminder.hasRecurrenceRules { try requireDueForRepeat(reminder) }
+                    }
+                    if let priority { reminder.priority = priority }
+                    if let list { reminder.calendar = list }
+                    if let completed { setCompleted(completed, on: reminder) }
+                    try save(reminder)
+                } catch {
+                    // Drop the unsaved change, or a later save could carry it along.
+                    reminder.reset()
+                    throw error
+                }
+                updated.append(ReminderMapping.reminder(reminder))
+            } catch {
+                firstError = firstError ?? error
+                failed.append(.object([
+                    "id": .string(id),
+                    "error": .string((error as? MacBridgeError)?.errorDescription ?? error.localizedDescription),
+                ]))
+            }
+        }
+
+        // A call that did nothing is a failure, in the panel as well as to the model.
+        if updated.isEmpty, let firstError { throw firstError }
+
+        var out: [String: Value] = [
+            "updated_count": .int(updated.count),
+            "reminders": .array(updated),
+        ]
+        if !failed.isEmpty { out["failed"] = .array(failed) }
+        return .object(out)
+    }
+
+    /// `due` with a reminder's own time of day when `due` is only a date, so "move
+    /// everything to Monday" keeps the 9:00 one at 9:00.
+    static func keepingTime(_ due: (date: Date, hasTime: Bool), of reminder: EKReminder) -> (date: Date, hasTime: Bool) {
+        // By way of the instant: the stored parts can be in another time zone.
+        guard !due.hasTime, let old = reminder.dueDateComponents, old.hour != nil,
+              let oldDue = Calendar.current.date(from: old)
+        else { return due }
+        return (keepingClock(of: oldDue, on: due), true)
+    }
+
+    /// Whether a bulk move should alert at the new due time: only when the reminder
+    /// alerted at the old one, or had no due time and is being given its first.
+    /// Otherwise "push everything to Monday" would switch on alerts nobody asked for.
+    static func wantsAlertAtNewDue(_ reminder: EKReminder) -> Bool {
+        guard let old = reminder.dueDateComponents, old.hour != nil,
+              let oldDue = Calendar.current.date(from: old) else { return true }
+        return (reminder.alarms ?? []).contains { alarm in
+            alarm.structuredLocation == nil
+                && alarm.absoluteDate.map { abs($0.timeIntervalSince(oldDue)) < 1 } ?? false
+        }
     }
 
     // MARK: - reminders_complete_reminder
@@ -585,21 +700,140 @@ public actor RemindersService {
     /// Reminders store their due date as components, not an instant: omitting the
     /// time fields is what makes a reminder all-day in Reminders.app.
     private func setDue(_ due: (date: Date, hasTime: Bool), on reminder: EKReminder) {
-        let units: Set<Calendar.Component> = due.hasTime
+        reminder.dueDateComponents = Self.components(due)
+    }
+
+    private static func components(_ input: (date: Date, hasTime: Bool)) -> DateComponents {
+        let units: Set<Calendar.Component> = input.hasTime
             ? [.year, .month, .day, .hour, .minute, .second]
             : [.year, .month, .day]
-        reminder.dueDateComponents = Calendar.current.dateComponents(units, from: due.date)
+        return Calendar.current.dateComponents(units, from: input.date)
+    }
+
+    /// Set or, with nil, clear the start date, leaving the due date as it was.
+    ///
+    /// EventKit treats a reminder as all-day as soon as its start has no time, and
+    /// drops the due time with it. So a date-only start on a reminder due at a time is
+    /// stored as the beginning of that day.
+    static func setStart(_ start: (date: Date, hasTime: Bool)?, on reminder: EKReminder) {
+        let due = reminder.dueDateComponents
+        guard let start else {
+            reminder.startDateComponents = nil
+            reminder.dueDateComponents = due
+            return
+        }
+        let timed = start.hasTime || due?.hour != nil
+        let date = start.hasTime ? start.date : Calendar.current.startOfDay(for: start.date)
+        reminder.startDateComponents = components((date, timed))
+        if let due { reminder.dueDateComponents = due }
+    }
+
+    /// The last moment that counts as "by the due date": the end of the day for a due
+    /// date with no time.
+    private static func deadline(_ due: Date, hasTime: Bool) -> Date {
+        hasTime ? due : DateParsing.endOfDay(due)
+    }
+
+    /// Move or, with nil, remove a reminder's due date, and take its alerts along.
+    /// Touches no store.
+    ///
+    /// The alert at the old due time is replaced by one at the new time, or "move my
+    /// 2pm reminder to 5pm" would still notify at 2pm. Alerts before the old due time
+    /// keep their distance from it. Alerts after it, and at a place, are left alone.
+    static func moveDue(to due: (date: Date, hasTime: Bool)?, on reminder: EKReminder, alarmAtDue: Bool) {
+        let calendar = Calendar.current
+        let oldParts = reminder.dueDateComponents
+        let oldDue = oldParts.flatMap(calendar.date(from:))
+        // Read before the due date changes: EventKit may keep the two in step itself.
+        let oldStart = reminder.startDateComponents.flatMap(calendar.date(from:))
+        guard let due else {
+            reminder.dueDateComponents = nil
+            // EventKit copies the due date into an empty start; the copy goes too.
+            if oldStart == oldDue { reminder.startDateComponents = nil }
+            removeDueAlarms(from: reminder, oldDue: oldDue, includingRelative: true)
+            return
+        }
+        reminder.dueDateComponents = components(due)
+        // A start that only mirrored the due date, or would now fall after it, follows it.
+        if let oldStart, oldStart == oldDue || oldStart > deadline(due.date, hasTime: due.hasTime) {
+            reminder.startDateComponents = components(due)
+        } else if let oldStart, due.hasTime, reminder.startDateComponents?.hour == nil {
+            // A start with no time could cost the new due time; see setStart.
+            setStart((oldStart, false), on: reminder)
+        }
+
+        removeDueAlarms(from: reminder, oldDue: oldDue, includingRelative: false)
+        if let oldDue {
+            let oldHasTime = oldParts?.hour != nil
+            let cutoff = deadline(oldDue, hasTime: oldHasTime)
+            // Without a time on both sides there is only a day to move by, and an
+            // alert keeps its time of day.
+            let days = calendar.dateComponents(
+                [.day], from: calendar.startOfDay(for: oldDue), to: calendar.startOfDay(for: due.date)
+            ).day ?? 0
+            for alarm in reminder.alarms ?? [] where alarm.structuredLocation == nil {
+                guard let at = alarm.absoluteDate, at < cutoff else { continue }
+                let moved = oldHasTime && due.hasTime
+                    ? at.addingTimeInterval(due.date.timeIntervalSince(oldDue))
+                    : calendar.date(byAdding: .day, value: days, to: at) ?? at
+                reminder.removeAlarm(alarm)
+                reminder.addAlarm(EKAlarm(absoluteDate: moved))
+            }
+        }
+        if due.hasTime, alarmAtDue, !(reminder.alarms ?? []).contains(where: { $0.absoluteDate == due.date }) {
+            reminder.addAlarm(EKAlarm(absoluteDate: due.date))
+        }
+    }
+
+    private static func keepingClock(of old: Date, on due: (date: Date, hasTime: Bool)) -> Date {
+        guard !due.hasTime else { return due.date }
+        let clock = Calendar.current.dateComponents([.hour, .minute, .second], from: old)
+        return Calendar.current.date(
+            bySettingHour: clock.hour ?? 0, minute: clock.minute ?? 0, second: clock.second ?? 0, of: due.date
+        ) ?? due.date
+    }
+
+    /// Replace a reminder's alerts up to its due time with ones this many minutes
+    /// before it; an empty list removes them. Alerts after it, or at a place, are kept.
+    ///
+    /// Stored as fixed times, as Reminders.app stores its own, rather than offsets,
+    /// which EventKit counts from the start date.
+    static func setAlerts(minutesBefore: [Int], on reminder: EKReminder) throws {
+        let parts = reminder.dueDateComponents
+        let due = parts.flatMap(Calendar.current.date(from:))
+        if !minutesBefore.isEmpty, parts?.hour == nil {
+            throw MacBridgeError.invalidArgument(
+                name: "alarms_minutes_before", reason: "needs a due date with a time of day to count back from"
+            )
+        }
+        for alarm in reminder.alarms ?? [] where alarm.structuredLocation == nil {
+            if let at = alarm.absoluteDate, let due,
+               at > deadline(due, hasTime: parts?.hour != nil) { continue }
+            reminder.removeAlarm(alarm)
+        }
+        guard let due else { return }
+        for minutes in minutesBefore {
+            reminder.addAlarm(EKAlarm(absoluteDate: due.addingTimeInterval(TimeInterval(-minutes * 60))))
+        }
+    }
+
+    /// Refuse a start after the due date, which Reminders shows as nonsense.
+    private func requireStartBeforeDue(_ reminder: EKReminder) throws {
+        guard let parts = reminder.startDateComponents, let start = Calendar.current.date(from: parts),
+              let due = dueDate(reminder) else { return }
+        guard start > Self.deadline(due, hasTime: reminder.dueDateComponents?.hour != nil) else { return }
+        throw MacBridgeError.invalidArgument(name: "start", reason: "must not be after the due date")
     }
 
     /// Remove the alarm that belonged to the old due date: an absolute alarm at
     /// exactly that time, which is what both this tool and Reminders.app create for
     /// a timed due date.
     ///
-    /// Everything else stays. Removing every alarm, as this used to, also threw
+    /// Everything else stays here. Removing every alarm, as this used to, also threw
     /// away location alarms ("remind me when I get home") and extra alerts set in
     /// Reminders.app. Alerts relative to the due date move with it, so they go only
     /// when the due date itself is removed and they would have nothing to follow.
-    private func removeDueAlarms(from reminder: EKReminder, oldDue: Date?, includingRelative: Bool) {
+    private static func removeDueAlarms(from reminder: EKReminder, oldDue: Date?, includingRelative: Bool) {
         for alarm in reminder.alarms ?? [] where alarm.structuredLocation == nil {
             if let absolute = alarm.absoluteDate {
                 if let oldDue, abs(absolute.timeIntervalSince(oldDue)) < 1 {

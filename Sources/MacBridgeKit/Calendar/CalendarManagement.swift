@@ -63,7 +63,7 @@ extension CalendarService {
 
         var out: [String: Value] = [
             "conflict": .bool(!overlapping.isEmpty),
-            "conflicts": .array(overlapping.map(CalendarMapping.event)),
+            "conflicts": .array(overlapping.map { CalendarMapping.event($0) }),
             "count": .int(overlapping.count),
             "start": .string(DateParsing.offsetDateTime.string(from: start)),
             "end": .string(DateParsing.offsetDateTime.string(from: end)),

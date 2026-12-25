@@ -2,33 +2,28 @@
 //  EventKitDomain.swift
 //  MacBridgeKit · MacBridge
 //
-//  The macOS domains MacBridge serves, and their tool prefixes.
+//  The two domains EventKit serves.
 //
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
 
 import Foundation
 
-/// The macOS domains MacBridge serves.
+/// The domains EventKit serves, a subset of ``MacDomain``.
 ///
-/// Each maps to one TCC grant against the MacBridge app bundle, and will map to
-/// one row per client in the planned consent store.
+/// A type of its own so EventKit code can't be handed Contacts, which has no
+/// `EKEntityType` and a different authorization.
 public enum EventKitDomain: String, Sendable, CaseIterable {
     case calendar
     case reminders
 
-    public var displayName: String {
+    /// The same domain among everything MacBridge serves.
+    public var macDomain: MacDomain {
         switch self {
-        case .calendar: return "Calendars"
-        case .reminders: return "Reminders"
+        case .calendar: return .calendar
+        case .reminders: return .reminders
         }
     }
 
-    /// Prefix shared by every tool in this domain (`domain_verb_object` naming).
-    public var toolPrefix: String {
-        switch self {
-        case .calendar: return "calendar_"
-        case .reminders: return "reminders_"
-        }
-    }
+    public var displayName: String { macDomain.displayName }
 }

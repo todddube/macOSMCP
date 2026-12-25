@@ -9,7 +9,10 @@ or move them into the README's version history as they ship.
 published; MacBridge now counts up to 1.0. Every green push to main is tagged
 `v0.9.5-build.<n>` and published as a GitHub pre-release; the notarized `v0.9.5`
 release from `make release` / `make publish` will be the first non-pre-release. The repo is public. CI is green on
-`main`, with 316 tests.
+`main`, with 371 tests.
+
+**0.9.7 (2026-12-25)** adds read-only Contacts, the redesigned panel, `calendar_summarize_time`,
+`reminders_bulk_update`, reminder start dates and early alerts, and change-date filters.
 
 Done since the 1.9.0 build (2026-11-20). All of it is already in the README's 1.9.0
 notes:
@@ -129,6 +132,19 @@ Live tests cover these (`make verify`), but check how they look in Apple's apps:
 - [ ] Ask Claude "what did I finish this week?" and "meetings with <name>"; check it picks
       the new parameters.
 
+### Panel, icon and Contacts (new in 0.9.7)
+
+Light and dark were checked in offscreen renders only, which draw neither the panel's own glass
+nor glass buttons:
+
+- [ ] **Grant** next to Contacts shows the macOS prompt, and the row becomes a tick.
+- [ ] The panel's cards and small text stay readable over a busy wallpaper, in light and dark,
+      with the system's glass setting at its clearest.
+- [ ] The app tiles light while a call runs and go out again, also with Reduce Motion on.
+- [ ] The wider menu-bar icon sits well beside its neighbours, and the splash still lands on it.
+- [ ] Ask Claude for a phone number, for upcoming birthdays, and to push overdue reminders to Monday.
+- [ ] A reminder with two early alerts shows both in Reminders.app.
+
 ### Access badge (new, 2026-12-13)
 
 - [x] Read & write: orange bridge and orange pencil badge read clearly on light and dark
@@ -137,7 +153,7 @@ Live tests cover these (`make verify`), but check how they look in Apple's apps:
       2026-12-13, build 24). Still unchecked: with no clients installed (template case).
 - [ ] Badge on the highlighted icon (panel open): no dark hole where the disc is cleared.
 - [ ] The right-click **Read-only** item's checkmark and the panel switch stay in step.
-- [ ] Retake `docs/images/panel.png`: it predates the access row.
+- [x] Retake `docs/images/panel.png` (0.9.7, rendered from the panel with sample data).
 
 ### Prompts, resources and richer writes (new since the 1.9.0 build)
 
@@ -170,8 +186,8 @@ Done: prompts, resources, richer repeats and alerts (see "Where things stand").
 | 2 | ✅ **Conflict check** (`calendar_check_conflicts` for a proposed time) | Low | Reuses the free-time logic. che-ical-mcp has it. |
 | 3 | ✅ **Create, rename and delete calendars** | Low | `EKCalendar(for:eventStore:)`, `saveCalendar`, `removeCalendar`. Reminder lists already have this; calendars don't. Delete goes through the confirmation prompt. |
 | 4 | **One-click Connect for Cursor, Windsurf and VS Code** ([#2](../../issues/2)) | Medium | Reuses `ClientSetup.detect` and `ClientConfigWriter`. Each editor has its own file, and some allow comments (JSONC), which the writer must not break. Widens who can use MacBridge more than any tool does. |
-| 5 | **Reminder start date and location reminders** ("remind me when I get home") | Medium | `startDateComponents`; `EKAlarm.structuredLocation` + `proximity`. A place name has to be turned into coordinates (MapKit geocoding); check what permission or entitlement that needs. |
-| 6 | **Batch operations** (create, move or complete many at once, with per-item results) | Medium | Fewer round trips for "move all of Friday to Monday". Batch deletes need one confirmation listing everything. |
+| 5 | **Location reminders** ("remind me when I get home"). ✅ The start date part shipped in 0.9.7. | Medium | `startDateComponents`; `EKAlarm.structuredLocation` + `proximity`. A place name has to be turned into coordinates (MapKit geocoding); check what permission or entitlement that needs. |
+| 6 | ✅ **Batch reminder changes** (`reminders_bulk_update`, 0.9.7). Batch create, batch delete and batch events are still open. | Medium | Fewer round trips for "move all of Friday to Monday". Batch deletes need one confirmation listing everything. |
 | 7 | **Undo for destructive tools** (snapshot before delete) | Medium | A safety net only che-ical-mcp offers. EventKit can't restore an id, so undo recreates the item with a new id. |
 | 8 | **Change notifications** from `EKEventStoreChanged` | Medium | Lets clients refresh resources. Coarse signal (no diff). Better done after the 2026-07-28 spec move, which replaces subscriptions. |
 
@@ -184,9 +200,9 @@ Suggested 1.10 scope: #1, #2, #3 (all low effort) plus #4. #1–#3 done 2026-12-
 | A1 | ✅ **Search events by attendee** ("meetings with Sarah") | Low | `query` matches only title, location and notes (`CalendarService.swift`). |
 | A2 | ✅ **Page event search** (`offset`) | Low | `calendar_search_events` reports `truncated` but can't fetch the next page; reminder search can. |
 | A3 | ✅ **Reminder priority filter and sort** | Low | "My high-priority tasks" can't be asked today. |
-| A4 | **Reminder alerts before the due time**, and several of them | Low–medium | Create adds one alert at the due time only; events already take `alarms_minutes_before`. |
+| A4 | ✅ **Reminder alerts before the due time**, and several of them | Low–medium | Create adds one alert at the due time only; events already take `alarms_minutes_before`. |
 | A5 | ✅ **Calendar and list colours** | Low | `EKCalendar.cgColor`; read in listings, settable on `reminders_create_list`. |
-| A6 | **Created and modified dates** on events and reminders | Low | Answers "what changed this week". |
+| A6 | ✅ **Created and modified dates** on events and reminders | Low | Answers "what changed this week". |
 | A7 | ✅ **Single-reminder lookup** reads only that reminder, with full alarm details | Low | The `reminder_id` path fetches the whole store; alarms show only as a count. |
 | A8 | **Per-domain Read-only** (e.g. Reminders writable, Calendar read-only) | Medium | `AccessPolicy` is all-or-nothing today. |
 

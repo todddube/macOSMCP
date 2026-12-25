@@ -120,8 +120,8 @@ private struct SafetySettings: View {
                 Toggle(isOn: $model.policy.readOnly) {
                     Text("Read-only")
                     Text(model.policy.readOnly
-                         ? "Clients can read your calendars and reminders but not change them."
-                         : "Clients can add, change and complete items.")
+                         ? "Clients can read your calendars, reminders and contacts but not change them."
+                         : "Clients can add, change and complete events and reminders. Contacts are never changed.")
                 }
                 Toggle(isOn: $model.policy.confirmDestructive) {
                     Text("Ask before deleting")
@@ -218,7 +218,7 @@ private struct DiagnosticsSettings: View {
                     Button("Relaunch App") { model.relaunchApp() }
                 } label: {
                     Text("App")
-                    Text("Also picks up Calendar and Reminders permission changes.")
+                    Text("Also picks up permission changes.")
                 }
             }
             Section {

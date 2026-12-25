@@ -30,6 +30,7 @@ enum ToolMetadata {
         "calendar_open_event": "Open Event",
         "calendar_find_available_times": "Find Available Times",
         "calendar_check_conflicts": "Check Conflicts",
+        "calendar_summarize_time": "Summarize Busy Time",
         "calendar_create_calendar": "Create Calendar",
         "calendar_update_calendar": "Update Calendar",
         "calendar_delete_calendar": "Delete Calendar",
@@ -37,12 +38,16 @@ enum ToolMetadata {
         "reminders_search_reminders": "Search Reminders",
         "reminders_create_reminder": "Create Reminder",
         "reminders_update_reminder": "Update Reminder",
+        "reminders_bulk_update": "Update Several Reminders",
         "reminders_complete_reminder": "Complete Reminder",
         "reminders_delete_reminder": "Delete Reminder",
         "reminders_open_reminder": "Open Reminder",
         "reminders_create_list": "Create Reminder List",
         "reminders_update_list": "Update Reminder List",
         "reminders_delete_list": "Delete Reminder List",
+        "contacts_search_contacts": "Search Contacts",
+        "contacts_list_groups": "List Contact Groups",
+        "contacts_list_birthdays": "List Birthdays",
     ]
 
     /// `tool` with its title, always-ask marker and output schema filled in.
@@ -137,6 +142,78 @@ enum ToolMetadata {
             ],
             required: ["conflict", "conflicts", "count"]
         ),
+        "calendar_summarize_time": Schema.object(
+            properties: [
+                "busy_minutes": Schema.integer("Busy minutes in the range, with overlapping events counted once."),
+                "meeting_minutes": Schema.integer("The part of that spent in events with other people invited."),
+                "event_count": Schema.integer("How many timed events made up the total."),
+                "all_day_count": Schema.integer("All-day events in the range, which are not in the minutes."),
+                "days": Schema.array("Each day that has timed events.", items: Schema.object(
+                    properties: [
+                        "date": Schema.string("The day."),
+                        "busy_minutes": Schema.integer("Busy minutes that day, overlaps counted once."),
+                        "first_start": Schema.string("When the first busy time starts."),
+                        "last_end": Schema.string("When the last busy time ends."),
+                    ],
+                    required: ["date", "busy_minutes"]
+                )),
+                "calendars": Schema.array("Busy minutes by calendar, most first.", items: Schema.object(
+                    properties: [
+                        "calendar": Schema.string("The calendar's name."),
+                        "busy_minutes": Schema.integer("Busy minutes from that calendar."),
+                    ],
+                    required: ["calendar", "busy_minutes"]
+                )),
+                "start": Schema.string("Start of the range."),
+                "end": Schema.string("End of the range."),
+                "ignored": Schema.string("Which subscribed calendars' all-day events were not counted."),
+            ],
+            required: ["busy_minutes", "event_count", "days", "calendars"]
+        ),
+        "contacts_search_contacts": Schema.object(
+            properties: [
+                "contacts": Schema.array("Matching contacts, in the user's own sort order.", items: contactItem),
+                "count": Schema.integer("How many contacts are in this result."),
+                "total_matched": Schema.integer("How many matched before limit and offset applied."),
+                "offset": Schema.integer("The offset applied, when not zero."),
+                "query": Schema.string("The text filter, when one was given."),
+                "group": Schema.string("The group searched, when one was given."),
+                "truncated": Schema.boolean("True when more contacts matched than this result holds; page with offset."),
+            ],
+            required: ["contacts", "count"]
+        ),
+        "contacts_list_groups": Schema.object(
+            properties: [
+                "groups": Schema.array("Every contact group.", items: Schema.object(
+                    properties: [
+                        "id": Schema.string("The group's id."),
+                        "name": Schema.string("The group's name."),
+                        "source": Schema.string("The account the group belongs to."),
+                        "member_count": Schema.integer("How many contacts are in it."),
+                    ],
+                    required: ["id", "name"]
+                )),
+                "count": Schema.integer("How many groups."),
+            ],
+            required: ["groups", "count"]
+        ),
+        "contacts_list_birthdays": Schema.object(
+            properties: [
+                "birthdays": Schema.array("Upcoming birthdays, soonest first.", items: Schema.object(
+                    properties: [
+                        "id": Schema.string("The contact's id."),
+                        "name": Schema.string("Whose birthday it is."),
+                        "date": Schema.string("The day it falls on next."),
+                        "days_away": Schema.integer("Days from today; 0 is today."),
+                        "turning": Schema.integer("The age they turn, when the birth year is recorded."),
+                    ],
+                    required: ["id", "name", "date", "days_away"]
+                )),
+                "count": Schema.integer("How many birthdays."),
+                "within_days": Schema.integer("How many days ahead were searched."),
+            ],
+            required: ["birthdays", "count"]
+        ),
         "reminders_list_lists": Schema.object(
             properties: [
                 "lists": Schema.array("Every reminder list.", items: reminderListItem),
@@ -159,6 +236,38 @@ enum ToolMetadata {
             required: ["reminders", "count"]
         ),
     ]
+
+    private static func labelledValues(_ description: String) -> Value {
+        Schema.array(description, items: Schema.object(
+            properties: [
+                "label": Schema.string("What kind it is, such as work or home."),
+                "value": Schema.string("The value itself."),
+            ],
+            required: ["value"]
+        ))
+    }
+
+    /// A contact as search returns it; everything from `department` on appears only
+    /// with details.
+    static let contactItem = Schema.object(
+        properties: [
+            "id": Schema.string("The contact's id."),
+            "name": Schema.string("The person's name, or the company's."),
+            "is_company": Schema.boolean("True for a company card."),
+            "nickname": Schema.string("Their nickname."),
+            "organization": Schema.string("Where they work."),
+            "job_title": Schema.string("What they do there."),
+            "emails": labelledValues("Email addresses."),
+            "phones": labelledValues("Phone numbers."),
+            "department": Schema.string("Their department."),
+            "birthday": Schema.string("YYYY-MM-DD, or --MM-DD when the year isn't recorded."),
+            "addresses": labelledValues("Postal addresses."),
+            "urls": labelledValues("Web pages."),
+            "dates": labelledValues("Other dates, such as an anniversary."),
+            "relations": labelledValues("Related people, such as a partner or manager."),
+        ],
+        required: ["id", "name"]
+    )
 
     static let calendarItem = Schema.object(
         properties: [
@@ -201,6 +310,8 @@ enum ToolMetadata {
             "organizer_is_me": Schema.boolean("True when the user organized it, with details."),
             "attendees": Schema.array("Who is invited, with details.", items: .object(["type": .string("object")])),
             "alarms": Schema.array("The event's alerts, with details.", items: .object(["type": .string("object")])),
+            "created_at": Schema.string("When the event was created, with details."),
+            "modified_at": Schema.string("When the event last changed: with details or changed_after."),
             "time_zone": Schema.string("The event's time zone: with details, or whenever it isn't the Mac's."),
         ],
         required: ["id", "title", "all_day"]
@@ -235,6 +346,9 @@ enum ToolMetadata {
             "url": Schema.string("The attached URL."),
             "recurring": Schema.boolean("True when it repeats."),
             "repeats": Schema.string("How it repeats."),
+            "start": Schema.string("When to start on it, if set."),
+            "created_at": Schema.string("When it was created, for a reminder_id lookup."),
+            "modified_at": Schema.string("When it last changed: for a reminder_id lookup or changed_after."),
             "alarm_count": Schema.integer("How many alerts it has."),
             "alarms": Schema.array("Each alert, when one reminder is looked up by reminder_id.", items: .object(["type": .string("object")])),
         ],

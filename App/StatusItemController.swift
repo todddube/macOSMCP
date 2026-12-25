@@ -101,8 +101,8 @@ final class StatusItemController: NSObject {
         readOnly.image = NSImage(systemSymbolName: model.policy.readOnly ? "lock.fill" : "pencil",
                                  accessibilityDescription: nil)
         readOnly.toolTip = model.policy.readOnly
-            ? "Clients can read your calendars and reminders but not change them."
-            : "Clients can add, change and complete items. Choose to make them read-only."
+            ? "Clients can read your calendars, reminders and contacts but not change them."
+            : "Clients can add, change and complete events and reminders. Choose to make them read-only."
         menu.addItem(readOnly)
         menu.addItem(.separator())
 

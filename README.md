@@ -6,8 +6,8 @@
 ![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey.svg)
 ![Swift](https://img.shields.io/badge/Swift-6-orange.svg)
 
-**v0.9.6** (2026-12-22) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
-and write access to your **Calendar** and **Reminders**, through EventKit, entirely on your Mac.
+**v0.9.7** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
+and write access to your **Calendar** and **Reminders**, and read-only access to your **Contacts**, entirely on your Mac.
 
 Swift package + Xcode app. No Python, no Node, and no network use except **Check for Updates…**,
 when you click it. Requires macOS 14+. Free to use, modify and share under the
@@ -21,12 +21,12 @@ when you click it. Requires macOS 14+. Free to use, modify and share under the
                                  ▼
                     MacBridge.app (menu bar)     ← the same binary, launched with no arguments
                     ├─ BridgeServer      one connection per client, kernel-verified identity
-                    ├─ ToolRegistry      22 tools, name → handler table
+                    ├─ ToolRegistry      27 tools, name → handler table
                     ├─ ActivityLog       what the menu bar shows
-                    └─ MacBridgeKit      EventKit lives here; TCC is granted once, to the app
+                    └─ MacBridgeKit      EventKit and Contacts live here; TCC is granted once, to the app
 ```
 
-<img src="docs/images/panel.png" width="380" align="right" alt="The MacBridge menu-bar panel: permissions granted, Claude Desktop connected, and the activity bridge">
+<img src="docs/images/panel.png" width="380" align="right" alt="The MacBridge menu-bar panel with sample data: the live bridge, a chart of recent calls, recent activity, clients and Mac access">
 
 **What it's for:** ask Claude *"what's on my calendar tomorrow?"*, *"move my 3pm to Friday"*,
 *"remind me to call the dentist on Monday at 9"* or *"what's overdue?"*, and it reads and writes
@@ -37,7 +37,9 @@ iCloud, Google, Exchange or other accounts set up in Calendar shows up too).
 - MacBridge talks to EventKit on your Mac and to nothing else. It makes no network connections
   except **Check for Updates…** when you click it, and has no analytics. Your AI client does send
   what it reads to its own service, as it does with anything else you share with it.
-- Calendar and Reminders access is granted once, to the app, through macOS's own permission
+- **Contacts can only be read.** No tool can add, change or delete one, and it's optional: skip the
+  permission and everything else works. Contact notes are never read.
+- Access to each app's data is granted once, to the app, through macOS's own permission
   prompts, and can be revoked in System Settings › Privacy & Security.
 - **Ask before deleting** (on by default) shows a prompt you must approve before any event,
   reminder or list is deleted. **Read-only** blocks every change.
@@ -52,11 +54,11 @@ iCloud, Google, Exchange or other accounts set up in Calendar shows up too).
 
 ## Tools
 
-| | Calendar (12) | Reminders (10) |
-|---|---|---|
-| Read | `calendar_list_calendars`, `calendar_search_events`, `calendar_find_available_times`, `calendar_check_conflicts` | `reminders_list_lists`, `reminders_search_reminders` |
-| Write | `calendar_create_event`, `calendar_update_event`, `calendar_reschedule_event`, `calendar_open_event`, `calendar_create_calendar`, `calendar_update_calendar` | `reminders_create_reminder`, `reminders_update_reminder`, `reminders_complete_reminder`, `reminders_open_reminder`, `reminders_create_list`, `reminders_update_list` |
-| Destructive | `calendar_cancel_event`, `calendar_delete_calendar` | `reminders_delete_reminder`, `reminders_delete_list` |
+| | Calendar (13) | Reminders (11) | Contacts (3) |
+|---|---|---|---|
+| Read | `calendar_list_calendars`, `calendar_search_events`, `calendar_find_available_times`, `calendar_check_conflicts`, `calendar_summarize_time` | `reminders_list_lists`, `reminders_search_reminders` | `contacts_search_contacts`, `contacts_list_groups`, `contacts_list_birthdays` |
+| Write | `calendar_create_event`, `calendar_update_event`, `calendar_reschedule_event`, `calendar_open_event`, `calendar_create_calendar`, `calendar_update_calendar` | `reminders_create_reminder`, `reminders_update_reminder`, `reminders_bulk_update`, `reminders_complete_reminder`, `reminders_open_reminder`, `reminders_create_list`, `reminders_update_list` | none |
+| Destructive | `calendar_cancel_event`, `calendar_delete_calendar` | `reminders_delete_reminder`, `reminders_delete_list` | none |
 
 One search tool per domain rather than several narrow ones: today's schedule, a text search,
 overdue items and upcoming items are all parameters of `reminders_search_reminders` and
@@ -73,6 +75,23 @@ Highlights of what the two search tools answer:
   names and addresses as well as title, location and notes.
 - **Long results page.** Both searches take `offset`; `truncated` says there's more.
 - **One reminder in full.** `reminder_id` looks up just that reminder, alerts included.
+
+- **"What changed since yesterday?"** Both searches take `changed_after`, and results then say when
+  each item was `modified_at`.
+
+`calendar_summarize_time` answers "how much of my week is meetings?" with busy hours per day and per
+calendar. Overlapping events count once and all-day events are counted apart, which a model adding
+up events itself tends to get wrong.
+
+`reminders_bulk_update` makes one change to up to 100 reminders ("push everything overdue to
+Monday"): a due date, list, priority or completion. A new date without a time keeps each reminder's
+own time of day, and any that couldn't be changed are listed with the reason. Reminders also take a
+`start` date and several alerts before they're due (`alarms_minutes_before`, as events do); moving a
+reminder moves its early alerts with it.
+
+`contacts_search_contacts` finds people by name, company, job title, email, phone number or group,
+and `contacts_list_birthdays` says whose birthday is coming up. It needs something to look for: the
+whole address book is never returned at once.
 
 Dates accept `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM[:SS]`, full ISO-8601, or relative values: `today`,
 `tomorrow`, `now`, `+7d`, `-3d`, `+2w`, `+1mo`, `+2h`, `+30min`. Output is always one canonical form, so a client never has
@@ -148,7 +167,7 @@ You don't need to build anything. Requires **macOS 14 or later**.
 2. **Open it and drag MacBridge onto Applications**, then open MacBridge from Applications. (If you
    open it from somewhere else, it offers to move itself.) A bridge icon appears in the menu bar;
    there's no Dock icon.
-3. **Click the bridge icon, then Grant** next to Calendars and Reminders.
+3. **Click the bridge icon, then Grant** next to Calendars and Reminders. Contacts is optional.
 4. **Click Connect** next to Claude Desktop or Claude Code. For Claude Desktop, quit and reopen it
    afterwards.
 
@@ -174,30 +193,28 @@ MacBridge does nothing on its own — a client has to be told to run `macbridge 
 panel states where you are:
 
 ```
-  ● MacBridge 0.9.6                          22 tools
+  ● MacBridge                                27 tools
     Listening — 12 calls, 1 failed
 
-  ✎ Read & write                                [ ●○ ]
-    Clients can add, change and complete items.
+  ▣ ─╮      ╭───╮      ╭─  ✦                  the live bridge: each app lights up
+  ▤  ├──●───┴───┴───●──┤   Claude Code        as it's used, calls cross as cars
+  ▢ ─╯                 ╰─
+  · · ▂ · · · ▅ · · ▂ █                       the last 15 minutes
+    Searched events            14 events   2:02 PM
+    Updated several reminders  updated 6   2:01 PM
 
-  PERMISSIONS
-    ✓ Calendars   granted
-    ! Reminders   not yet requested          [Grant…]
+  ✎ Clients can          [ Read only | Read & write ]
 
-  CLIENT SETUP                            Check Again
-    ✓ Claude Code       connected to this app
-    ○ Claude Desktop    not set up
-        [Connect Claude Desktop]        Manual Setup ▾
+  Clients                                 Check Again
+    ● Claude Code                           Connected
+    ● Claude Desktop                       Not set up
+        [Connect Claude Desktop]       Manual Setup ▾
 
-  CONNECTED CLIENTS                                 1
-    ● Claude Code                              pid 49823
+  Mac Access
+    ✓ Calendars   ✓ Reminders
+    ⊕ Contacts    optional                   [Grant…]
 
-  RECENT ACTIVITY
-    14:02:11  reminders_search_reminders    Claude Code
-    14:01:58  calendar_search_events        Claude Code
-    14:01:40  — connected —                 Claude Code
-
-  [About MacBridge]  [Settings…]          [Quit MacBridge]
+  [Settings…] [About]                          [Quit]
 ```
 
 **Settings** (⌘, or **Settings…**) has three tabs: **Safety** (Read-only, Ask before deleting),
@@ -388,6 +405,25 @@ Copyright © 2026 Todd Dube. Released under the [MIT License](LICENSE): free to 
 and distribute, with no warranty. Every source file carries the copyright notice in its header.
 
 ## Version history
+
+**0.9.7** · 2026-12-25 — Contacts (read-only), a redesigned panel, bulk reminder changes.
+MacBridge can now look people up in your Contacts: `contacts_search_contacts`,
+`contacts_list_groups` and `contacts_list_birthdays`. Nothing can change a contact, notes are never
+read, and the permission is optional, so leaving it out doesn't turn the icon to a warning.
+
+The panel is rebuilt around the live bridge. Calendar, Reminders and Contacts each light up as
+they're used, a chart shows the last 15 minutes of calls (blue reads, orange changes, red deletes and
+failures), and recent activity reads "Searched events" rather than a tool name. Client setup and
+connections are one list, permissions shrink to a line of ticks once granted, the access setting
+names both modes, and buttons use Liquid Glass on macOS 26 and later.
+
+In the menu bar, the access badge no longer covers the bridge's right tower, the red "needs
+attention" disc no longer touches the client dots, and the strokes no longer darken where they cross.
+
+Two more tools and several additions, 27 tools in all. `calendar_summarize_time` adds up how busy a
+range is. `reminders_bulk_update` changes up to 100 reminders at once. Reminders take a `start` date
+and several alerts before they're due; moving a reminder carries its early alerts along. Both
+searches take `changed_after`, and detailed results include created and modified dates.
 
 **0.9.6** · 2026-12-22 — A bolder menu-bar icon in Read & write.
 The bridge is drawn 1.5× heavier while clients may make changes, so the orange no longer

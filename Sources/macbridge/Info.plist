@@ -7,7 +7,7 @@
 	<key>CFBundleName</key>
 	<string>MacBridge</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.9.6</string>
+	<string>0.9.7</string>
 	<!-- TCC will not prompt a process with no usage description, and a SwiftPM
 	     executable has no bundle to carry one, so this plist is linked into the
 	     binary's __TEXT,__info_plist section. Only `mcp --direct` needs it: inside
@@ -25,5 +25,7 @@
 	<string>MacBridge lets AI assistants you connect read and manage your reminders.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>MacBridge lets AI assistants you connect read and manage your reminders.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>MacBridge lets AI assistants you connect look up people in your contacts. It never changes them.</string>
 </dict>
 </plist>

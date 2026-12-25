@@ -2,7 +2,7 @@
 //  RemindersTools.swift
 //  MacBridgeKit · MacBridge
 //
-//  The ten Reminders tool definitions and their JSON schemas.
+//  The Reminders tool definitions and their JSON schemas.
 //
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
@@ -10,10 +10,8 @@
 import Foundation
 import MCP
 
-/// The ten Reminders tool definitions.
-///
-/// Three read (list, search, open) and seven write: create, update, complete and
-/// delete reminders, and create, update and delete lists.
+/// The Reminders tool definitions: listing, searching and revealing; creating,
+/// changing (one or several), completing and deleting reminders; and managing lists.
 enum RemindersTools {
 
     /// Every Reminders tool, in the order `tools/list` returns them.
@@ -56,6 +54,7 @@ enum RemindersTools {
                     "include_completed": Schema.boolean("Include reminders already completed.", default: false),
                     "completed_after": Schema.string("Only reminders completed at or after this point; returns completed reminders only. \(Schema.dateFormats)"),
                     "completed_before": Schema.string("Only reminders completed at or before this point; returns completed reminders only. \(Schema.dateFormats)"),
+                    "changed_after": Schema.string("Only reminders created or changed at or after this point; add include_completed for finished ones too. \(Schema.dateFormats)"),
                     "priority": Schema.stringList("Only reminders at these priority levels: high, medium, low or none."),
                     "sort_by": Schema.string("Order of results. Default due (soonest first), or completed (newest first) when a completed_ window is given.", options: ["due", "priority", "completed"]),
                     "limit": Schema.integer("Maximum reminders to return.", default: 50, minimum: 1, maximum: 500),
@@ -78,6 +77,11 @@ enum RemindersTools {
                         "notes": Schema.string("Free-text notes."),
                         "priority": Schema.string("Priority level.", options: ["high", "medium", "low", "none"]),
                         "url": Schema.string("A URL to attach."),
+                        "start": Schema.string("When to start on it, on or before due. It does not alert. \(Schema.dateFormats)"),
+                        "alarms_minutes_before": Schema.array(
+                            "Every alert, as minutes before due, e.g. [0, 60] for at the time and an hour before; at most 5. Replaces the usual one at the due time; [] means none. Needs a due time.",
+                            items: .object(["type": .string("integer"), "minimum": .int(0)])
+                        ),
                         "alarm": Schema.boolean("Add an alert at the due time. Only applies when due includes a time.", default: true),
                         "recurrence": Schema.string("Repeat frequency. Needs a due date.", options: ["daily", "weekly", "monthly", "yearly", "none"]),
                         "recurrence_interval": Schema.integer("Repeat every N periods.", default: 1, minimum: 1),
@@ -109,6 +113,11 @@ enum RemindersTools {
                         "url": Schema.string("A new URL; empty string clears it."),
                         "list": Schema.string("Move the reminder to this list, by name or id."),
                         "completed": Schema.boolean("Mark complete or incomplete."),
+                        "start": Schema.string("When to start on it, on or before due; empty string clears it. \(Schema.dateFormats)"),
+                        "alarms_minutes_before": Schema.array(
+                            "Replace the alerts up to the due time with these, as minutes before it, e.g. [0, 60]; at most 5. Null or [] removes them. Left out, existing early alerts move along with due.",
+                            items: .object(["type": .string("integer"), "minimum": .int(0)])
+                        ),
                         "alarm": Schema.boolean("When due moves to a time, add an alert at the new time.", default: true),
                         "recurrence": Schema.string(
                             "Make the reminder repeat, change how often, or stop it with none. Needs a due date.",
@@ -124,6 +133,32 @@ enum RemindersTools {
                     required: ["reminder_id"]
                 ),
                 annotations: .init(readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false)
+            ),
+
+            Tool(
+                name: "reminders_bulk_update",
+                description: """
+                    Make the same change to several reminders in one call: move them to another day or \
+                    list, set a priority, or mark them done. Use it for "push everything overdue to \
+                    Monday" instead of many reminders_update_reminder calls. Each is saved on its own; \
+                    any that could not be changed are listed under failed with the reason.
+                    """,
+                inputSchema: Schema.object(
+                    properties: [
+                        "reminder_ids": Schema.array(
+                            "The reminders' ids, from reminders_search_reminders; at most 100.",
+                            items: .object(["type": .string("string")])
+                        ),
+                        "due": Schema.string("A new due date for all of them. A date without a time keeps each one's own time of day; empty string removes the date. Alerts move with it; none are added where there were none. \(Schema.dateFormats)"),
+                        "list": Schema.string("Move them all to this list, by name or id."),
+                        "priority": Schema.string("A new priority for all of them.", options: ["high", "medium", "low", "none"]),
+                        "completed": Schema.boolean("Mark them all complete or incomplete."),
+                    ],
+                    required: ["reminder_ids"]
+                ),
+                // Not idempotent: completing a repeating reminder moves it on to its
+                // next date, so a second call could complete that one too.
+                annotations: .init(readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false)
             ),
 
             Tool(

@@ -2,7 +2,7 @@
 //  CalendarTools.swift
 //  MacBridgeKit · MacBridge
 //
-//  The eight Calendar tool definitions and their JSON schemas.
+//  The Calendar tool definitions and their JSON schemas.
 //
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
@@ -10,7 +10,7 @@
 import Foundation
 import MCP
 
-/// The eight Calendar tool definitions.
+/// The Calendar tool definitions.
 ///
 /// Names follow a `domain_verb_object` convention: the domain prefix lets the
 /// registry route by name and lets a client see at a glance which macOS app a
@@ -69,6 +69,7 @@ enum CalendarTools {
                     "start_date": Schema.string("Start of the range, inclusive. Defaults to today. \(Schema.dateFormats)"),
                     "end_date": Schema.string("End of the range, inclusive. Defaults to the end of the 7th day, counting start_date's day as the first. \(Schema.dateFormats)"),
                     "calendars": Schema.stringList("Restrict to these calendar names or ids."),
+                    "changed_after": Schema.string("Only events in the range created or changed at or after this point (\"what moved since yesterday\"). \(Schema.dateFormats)"),
                     "include_all_day": Schema.boolean("Include all-day events.", default: true),
                     "limit": Schema.integer("Maximum events to return.", default: 50, minimum: 1, maximum: 500),
                     "offset": Schema.integer("Skip this many results, for paging when truncated is true.", default: 0, minimum: 0),
@@ -266,6 +267,24 @@ enum CalendarTools {
                     ],
                     required: ["start"]
                 ),
+                annotations: .init(readOnlyHint: true, idempotentHint: true, openWorldHint: false)
+            ),
+
+            Tool(
+                name: "calendar_summarize_time",
+                description: """
+                    Add up how busy a range is: total hours, hours in meetings with other people, each \
+                    day's load and each calendar's share. Use it for "how much time am I in meetings \
+                    this week" or "which day is lightest" instead of adding up events yourself; \
+                    overlapping events count once. Busy time is counted as \
+                    calendar_find_available_times does, and all-day events are counted apart.
+                    """,
+                inputSchema: Schema.object(properties: [
+                    "start_date": Schema.string("Start of the range, inclusive. Defaults to today. \(Schema.dateFormats)"),
+                    "end_date": Schema.string("End of the range, inclusive, at most 92 days on. Defaults to the 7th day, counting start_date's as the first. \(Schema.dateFormats)"),
+                    "calendars": Schema.stringList("Only count these calendars. Defaults to all."),
+                    "include_subscribed": Schema.boolean("Count birthdays and all-day events on subscribed calendars in all_day_count too.", default: false),
+                ]),
                 annotations: .init(readOnlyHint: true, idempotentHint: true, openWorldHint: false)
             ),
 

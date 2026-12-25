@@ -261,6 +261,49 @@ struct LiveRoundTripTests {
         }
     }
 
+    @Test("A start date, early alerts and the due time all survive a save and a bulk move")
+    func startAlertsAndBulkMove() async throws {
+        try await withScratchList { service, list in
+            func day(_ offset: Int) -> String {
+                DateParsing.dateOnly.string(from: Calendar.current.date(byAdding: .day, value: offset, to: Date())!)
+            }
+            let created = try await service.createReminder(Arguments([
+                "title": .string("Start probe"), "list": .string(list), "due": .string("\(day(5))T14:00"),
+                "start": .string(day(3)), "alarms_minutes_before": .array([.int(0), .int(60)]),
+            ]))
+            let id = try #require(created.objectValue?["reminder"]?.objectValue?["id"]?.stringValue)
+
+            func reread() async throws -> [String: Value] {
+                let found = try await RemindersService().searchReminders(Arguments(["reminder_id": .string(id)]))
+                return try #require(found.objectValue?["reminders"]?.arrayValue?.first?.objectValue)
+            }
+            var saved = try await reread()
+            #expect(saved["due"]?.stringValue?.contains("T14:00") == true, "the date-only start must not erase the due time")
+            #expect(saved["start"]?.stringValue?.hasPrefix(day(3)) == true)
+            #expect(saved["alarm_count"]?.intValue == 2)
+
+            let moved = try await service.bulkUpdate(Arguments([
+                "reminder_ids": .array([.string(id), .string("no-such-reminder")]), "due": .string(day(6)),
+            ]))
+            #expect(moved.objectValue?["updated_count"]?.intValue == 1)
+            #expect(moved.objectValue?["failed"]?.arrayValue?.count == 1)
+            saved = try await reread()
+            #expect(saved["due"]?.stringValue?.hasPrefix("\(day(6))T14:00") == true)
+            #expect(saved["alarm_count"]?.intValue == 2)
+
+            await #expect(throws: MacBridgeError.self, "nothing changed is a failure") {
+                _ = try await service.bulkUpdate(Arguments([
+                    "reminder_ids": .array([.string("no-such-reminder")]), "completed": .bool(true),
+                ]))
+            }
+
+            _ = try await service.updateReminder(Arguments(["reminder_id": .string(id), "start": .string(""), "due": .string("")]))
+            saved = try await reread()
+            #expect(saved["due"] == nil || saved["due"] == .null)
+            #expect(saved["start"] == nil)
+        }
+    }
+
     @Test("Listing reminder lists reports a default")
     func enumeration() async throws {
         let reminders = try await RemindersService().listLists(Arguments([:]))

@@ -96,9 +96,10 @@ public actor CalendarService {
             let event = try fetchEvent(args, span: nil, requireWritable: false)
             return .object(["events": .array([CalendarMapping.eventDetails(event)]), "count": .int(1)])
         }
-        let mapEvent = try args.bool("include_details", default: false)
+        let changedAfter = try args.optionalDate("changed_after").map(DateParsing.lowerBound)
+        let mapEvent: (EKEvent) -> Value = try args.bool("include_details", default: false)
             ? CalendarMapping.eventDetails
-            : CalendarMapping.event
+            : { CalendarMapping.event($0, showsModified: changedAfter != nil) }
 
         let now = Date()
         let calendar = Calendar.current
@@ -148,6 +149,11 @@ public actor CalendarService {
 
         if let query = args.optionalString("query") {
             events = events.filter { matches($0, query: query) }
+        }
+        if let changedAfter {
+            // An event the account gave no date for counts by when it was created, if
+            // that is known; otherwise there is nothing to say it changed.
+            events = events.filter { ($0.lastModifiedDate ?? $0.creationDate).map { $0 >= changedAfter } ?? false }
         }
         if try args.bool("include_all_day", default: true) == false {
             events = events.filter { !$0.isAllDay }
@@ -725,6 +731,86 @@ public actor CalendarService {
             out["ignored"] = .string(
                 "Birthdays and all-day events on subscribed calendars (\(ignored.sorted().joined(separator: ", "))) "
                     + "were not counted as busy. Pass include_subscribed to count them."
+            )
+        }
+        return .object(out)
+    }
+
+    // MARK: - calendar_summarize_time
+
+    /// The longest range `calendar_summarize_time` adds up: a quarter.
+    static let maxSummaryDays = 92
+
+    /// `calendar_summarize_time`: how much of a range is busy, by day and by calendar,
+    /// counting busy time as ``findAvailableTimes(_:)`` does. Overlaps count once, which
+    /// is what a model adding up event lengths itself gets wrong.
+    public func summarizeTime(_ args: Arguments) async throws -> Value {
+        try await ensureAccess()
+
+        let calendar = Calendar.current
+        let startInput = try args.optionalDate("start_date")
+        let start = startInput.map(DateParsing.lowerBound) ?? calendar.startOfDay(for: Date())
+        let endInput = try args.optionalDate("end_date")
+        let end = endInput.map(DateParsing.upperBound)
+            ?? DateParsing.endOfDay(calendar.date(byAdding: .day, value: 6, to: start) ?? start)
+        guard end > start else {
+            throw MacBridgeError.invalidArgument(name: "end_date", reason: "must be after start_date")
+        }
+        guard !FreeBusy.cappedEnd(from: start, to: end, maxDays: Self.maxSummaryDays).narrowed else {
+            throw MacBridgeError.invalidArgument(
+                name: "end_date", reason: "at most \(Self.maxSummaryDays) days can be summarized at once"
+            )
+        }
+
+        let names = args.optionalStringArray("calendars")
+        let calendars = try CalendarResolution.resolveSubset(
+            names: names, among: CalendarResolution.eventCalendars(in: store), kind: "calendar"
+        )
+        let skipBackground = try names == nil && !args.bool("include_subscribed", default: false)
+        let (blocking, ignored) = blockingEvents(from: start, to: end, in: calendars, skipBackground: skipBackground)
+
+        // An all-day event says nothing about hours; counting it as 24 would bury
+        // the real meetings.
+        let range = DateInterval(start: start, end: end)
+        let timed = blocking.filter { !$0.isAllDay }.compactMap { event -> (event: EKEvent, time: DateInterval)? in
+            guard let s = event.startDate, let e = event.endDate, e > s,
+                  let clipped = DateInterval(start: s, end: e).intersection(with: range), clipped.duration > 0
+            else { return nil }
+            return (event, clipped)
+        }
+
+        var byCalendar: [String: (title: String, times: [DateInterval])] = [:]
+        for (event, time) in timed {
+            guard let owner = event.calendar else { continue }
+            byCalendar[owner.calendarIdentifier, default: (owner.title, [])].times.append(time)
+        }
+        let calendarRows = byCalendar.values
+            .map { (title: $0.title, minutes: FreeBusy.minutes(in: $0.times)) }
+            .sorted { $0.minutes != $1.minutes ? $0.minutes > $1.minutes : $0.title < $1.title }
+
+        let days = FreeBusy.busyDays(timed.map(\.time), calendar: calendar)
+        var out: [String: Value] = [
+            "busy_minutes": .int(FreeBusy.minutes(in: timed.map(\.time))),
+            "meeting_minutes": .int(FreeBusy.minutes(in: timed.filter { !($0.event.attendees ?? []).isEmpty }.map(\.time))),
+            "event_count": .int(timed.count),
+            "all_day_count": .int(blocking.filter(\.isAllDay).count),
+            "days": .array(days.map { day in
+                .object([
+                    "date": .string(DateParsing.format(day.date, allDay: true)),
+                    "busy_minutes": .int(day.minutes),
+                    "first_start": .string(DateParsing.offsetDateTime.string(from: day.first)),
+                    "last_end": .string(DateParsing.offsetDateTime.string(from: day.last)),
+                ])
+            }),
+            "calendars": .array(calendarRows.map {
+                .object(["calendar": .string($0.title), "busy_minutes": .int($0.minutes)])
+            }),
+            "start": .string(DateParsing.offsetDateTime.string(from: start)),
+            "end": .string(DateParsing.offsetDateTime.string(from: end)),
+        ]
+        if !ignored.isEmpty {
+            out["ignored"] = .string(
+                "Birthdays and all-day events on subscribed calendars (\(ignored.sorted().joined(separator: ", "))) were not counted."
             )
         }
         return .object(out)

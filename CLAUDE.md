@@ -1,6 +1,6 @@
 # MacBridge
 
-Swift menu-bar app + CLI serving macOS Calendar and Reminders to AI clients over MCP.
+Swift menu-bar app + CLI serving macOS Calendar, Reminders and (read-only) Contacts to AI clients over MCP.
 Project coding standards: `.claude/swift-standards.md` (layered on `~/.claude/swift-standards.md`).
 The `swift-code-reviewer` agent (in `~/.claude/agents/`) runs after Swift changes; see the global CLAUDE.md.
 
