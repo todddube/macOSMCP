@@ -6,7 +6,7 @@
 ![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey.svg)
 ![Swift](https://img.shields.io/badge/Swift-6-orange.svg)
 
-**v0.10.0** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
+**v0.11.0** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
 and write access to your **Calendar**, **Reminders** and **Contacts**, entirely on your Mac.
 
 Swift package + Xcode app. No Python, no Node, and no network use except **Check for Updates…**,
@@ -34,11 +34,12 @@ the same Calendar and Reminders you use on your Mac, iPhone and iPad (anything s
 iCloud, Google, Exchange or other accounts set up in Calendar shows up too).
 
 **Privacy and safety:**
-- MacBridge talks to EventKit on your Mac and to nothing else. It makes no network connections
+- MacBridge talks to macOS on your Mac, and to the Contacts app to read a note; it opens Contacts
+  for that if it isn't running. It makes no network connections
   except **Check for Updates…** when you click it, and has no analytics. Your AI client does send
   what it reads to its own service, as it does with anything else you share with it.
 - **Changing a contact asks you first**, every time, showing the old and new values. MacBridge can
-  add contacts and edit them, but can't delete or merge them, and never reads or writes notes.
+  add contacts and edit them, but can't delete or merge them, and never writes notes.
   Contacts is optional: skip the permission and everything else works.
 - Access to each app's data is granted once, to the app, through macOS's own permission
   prompts, and can be revoked in System Settings › Privacy & Security.
@@ -84,7 +85,11 @@ Highlights of what the two search tools answer:
 told otherwise. `contacts_update_contact` changes names, company, job title and birthday, and adds or
 removes phones, emails and addresses one at a time, so nothing is lost by being left out. A contact
 kept in two accounts is changed one account at a time. macOS may refuse to save a card that has
-a note, because MacBridge isn't allowed to touch notes; edit those in Contacts. `contacts_add_to_group` and
+a note, because MacBridge isn't allowed to save notes; edit those in Contacts.
+
+Looking a contact up by id gives the whole card, including middle and phonetic names, social and
+messaging accounts, related people and the note. Notes are read through the Contacts app, so macOS
+asks once to let MacBridge control it, and the Contacts app opens if it isn't running. Whatever is in a note goes to the AI client that asked. `contacts_add_to_group` and
 `contacts_remove_from_group` manage lists. Changes sync to iCloud, Google or wherever the card lives.
 
 `calendar_summarize_time` answers "how much of my week is meetings?" with busy hours per day and per
@@ -416,6 +421,10 @@ Copyright © 2026 Todd Dube. Released under the [MIT License](LICENSE): free to 
 and distribute, with no warranty. Every source file carries the copyright notice in its header.
 
 ## Version history
+
+**0.11.0** · 2026-12-25 — The whole contact card.
+Looking a contact up by id now returns notes, middle, phonetic and previous names, social and
+messaging accounts, and which accounts it is kept in.
 
 **0.10.0** · 2026-12-25 — Add and edit contacts.
 Four new tools, 32 in all: `contacts_create_contact`, `contacts_update_contact`,

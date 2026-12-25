@@ -11,8 +11,8 @@ import Contacts
 import Foundation
 import MCP
 
-/// The writes. There is no delete and no merge: notes can't be read, so removing a
-/// card could lose them for good.
+/// The writes. There is no delete and no merge: notes can be read only through the
+/// Contacts app and never saved back, so removing a card could lose them for good.
 ///
 /// Writes go to one account's card, never to the merged view search returns. Every
 /// change to an existing contact is confirmed by the user first; see
@@ -222,7 +222,7 @@ extension ContactsService {
     // MARK: - Helpers
 
     /// The cards behind a contact id, one per account it is kept in.
-    private static func cards(of id: String, in store: CNContactStore) throws -> [(card: CNContact, account: String)] {
+    static func cards(of id: String, in store: CNContactStore) throws -> [(card: CNContact, account: String)] {
         let unified: CNContact
         do {
             unified = try store.unifiedContact(withIdentifier: id, keysToFetch: ContactMapping.detailKeys)
@@ -319,8 +319,8 @@ extension ContactsService {
     }
 
     /// Contacts refuses to save a card with a note unless the app holds Apple's notes
-    /// entitlement, and says only "error 134092". The note can't be read, so this
-    /// can't be known before trying.
+    /// entitlement, and says only "error 134092". The framework can't read the note, so
+    /// this isn't known before trying.
     static func saveFailure(_ error: any Error) -> String {
         let error = error as NSError
         guard error.domain == NSCocoaErrorDomain, error.code == 134092 else { return error.localizedDescription }

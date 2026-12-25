@@ -51,7 +51,7 @@ public actor ContactsService {
         if let id {
             do {
                 let match = try store.unifiedContact(withIdentifier: id, keysToFetch: ContactMapping.detailKeys)
-                return .object(["contacts": .array([ContactMapping.details(match)]), "count": .int(1)])
+                return .object(["contacts": .array([await Self.wholeCard(match, in: store)]), "count": .int(1)])
             } catch let error as CNError where error.code == .recordDoesNotExist {
                 throw MacBridgeError.notFound(kind: "contact", identifier: id)
             } catch {
@@ -181,6 +181,25 @@ public actor ContactsService {
         var total = 0
         try store.enumerateContacts(with: request) { _, _ in total += 1 }
         return total
+    }
+
+    /// Everything about one contact: its fields, the accounts it is kept in and the
+    /// notes on those cards. Only for one contact at a time, asked for by id.
+    private static func wholeCard(_ contact: CNContact, in store: CNContactStore) async -> Value {
+        guard case .object(var out) = ContactMapping.details(contact) else { return ContactMapping.details(contact) }
+        let cards = (try? cards(of: contact.identifier, in: store)) ?? []
+        if !cards.isEmpty { out["accounts"] = .array(cards.map { .string($0.account) }) }
+        let ids = cards.isEmpty ? [contact.identifier] : cards.map(\.card.identifier)
+        if let notes = await ContactNotes.read(cardIDs: ids) {
+            if !notes.isEmpty { out["note"] = .string(notes.joined(separator: "\n\n")) }
+        } else {
+            out["note_unavailable"] = .string(
+                "The Contacts app didn't give the note, so there may be one. The user can check it "
+                    + "there, and check that System Settings › Privacy & Security › Automation lets "
+                    + "MacBridge (or the app running it) control Contacts."
+            )
+        }
+        return .object(out)
     }
 
     // MARK: - contacts_list_birthdays

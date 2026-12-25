@@ -26,7 +26,8 @@ enum ContactsTools {
                     address, who works somewhere. Pass query with a name, company, job title, email or \
                     phone number (every word must match), group for the members of one group, or \
                     contact_id for one person in full, with addresses, birthday and relations. \
-                    At least one of the three is needed. Notes are not available. Share only the details the user asked for.
+                    At least one of the three is needed. Looking one up by contact_id gives the whole \
+                    card: every field, the accounts it is in, and its note. Share only the details the user asked for.
                     """,
                 inputSchema: Schema.object(properties: [
                     "query": Schema.string("Text matched against name, nickname, company, department, job title and email, ignoring case and accents; or a phone number in any format."),
@@ -120,7 +121,7 @@ enum ContactsTools {
                     removing phones, emails and addresses (to replace one, remove it and add the \
                     new one). Text fields replace what was there; an empty string clears one. The \
                     user approves each change in MacBridge before it is saved. Look the contact up \
-                    first and change only what was asked for. Notes can't be read or changed, and Contacts may refuse to \
+                    first and change only what was asked for. Notes can't be changed, and Contacts may refuse to \
                     save a card that has one.
                     """,
                 inputSchema: Schema.object(

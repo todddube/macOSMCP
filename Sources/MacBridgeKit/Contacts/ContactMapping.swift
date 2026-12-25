@@ -23,13 +23,17 @@ enum ContactMapping {
         ].map { $0 as NSString }
     }
 
-    /// Everything a detailed result shows. Notes are deliberately absent: reading
-    /// them needs an entitlement Apple grants per app, and a fetch that asks for them
-    /// without it fails outright.
+    /// Everything a detailed result shows from the framework. Notes are deliberately
+    /// absent: a fetch that asks for them without Apple's entitlement fails outright,
+    /// so ``ContactNotes`` reads them another way.
     static var detailKeys: [CNKeyDescriptor] {
         summaryKeys + [
             CNContactPostalAddressesKey, CNContactUrlAddressesKey, CNContactBirthdayKey,
-            CNContactDatesKey, CNContactRelationsKey,
+            CNContactDatesKey, CNContactRelationsKey, CNContactNamePrefixKey, CNContactMiddleNameKey,
+            CNContactNameSuffixKey, CNContactPreviousFamilyNameKey, CNContactPhoneticGivenNameKey,
+            CNContactPhoneticMiddleNameKey, CNContactPhoneticFamilyNameKey,
+            CNContactPhoneticOrganizationNameKey, CNContactSocialProfilesKey,
+            CNContactInstantMessageAddressesKey, CNContactImageDataAvailableKey,
         ].map { $0 as NSString }
     }
 
@@ -60,11 +64,31 @@ enum ContactMapping {
         return .object(out)
     }
 
-    /// ``contact(_:)`` plus addresses, birthday, web pages, dates and relations.
+    /// ``contact(_:)`` plus the rest of the card except its note.
     /// Needs a contact fetched with ``detailKeys``.
     static func details(_ contact: CNContact) -> Value {
         guard case .object(var out) = Self.contact(contact) else { return Self.contact(contact) }
-        put(contact.departmentName, "department", in: &out)
+        for (value, key) in [
+            (contact.namePrefix, "name_prefix"), (contact.givenName, "first_name"),
+            (contact.middleName, "middle_name"), (contact.familyName, "last_name"),
+            (contact.nameSuffix, "name_suffix"), (contact.previousFamilyName, "previous_last_name"),
+            (contact.phoneticGivenName, "phonetic_first_name"), (contact.phoneticMiddleName, "phonetic_middle_name"),
+            (contact.phoneticFamilyName, "phonetic_last_name"), (contact.phoneticOrganizationName, "phonetic_company"),
+            (contact.departmentName, "department"),
+        ] {
+            put(value, key, in: &out)
+        }
+        let profiles = contact.socialProfiles.map { entry in
+            let profile = entry.value
+            return labelled(entry.label, [profile.service, profile.username.isEmpty ? profile.urlString : profile.username]
+                .filter { !$0.isEmpty }.joined(separator: ": "))
+        }
+        if !profiles.isEmpty { out["social_profiles"] = .array(profiles) }
+        let messaging = contact.instantMessageAddresses.map { entry in
+            labelled(entry.label, [entry.value.service, entry.value.username].filter { !$0.isEmpty }.joined(separator: ": "))
+        }
+        if !messaging.isEmpty { out["instant_messages"] = .array(messaging) }
+        if contact.imageDataAvailable { out["has_photo"] = .bool(true) }
         if let birthday = contact.birthday.flatMap(birthdayText) { out["birthday"] = .string(birthday) }
         let addresses = contact.postalAddresses.map { address in
             labelled(address.label, CNPostalAddressFormatter.string(from: address.value, style: .mailingAddress)

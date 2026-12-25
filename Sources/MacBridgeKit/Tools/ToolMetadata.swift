@@ -267,7 +267,7 @@ enum ToolMetadata {
     }
 
     /// A contact as search returns it; everything from `department` on appears only
-    /// with details.
+    /// with details, and `accounts` and the notes only for one looked up by id.
     static let contactItem = Schema.object(
         properties: [
             "id": Schema.string("The contact's id."),
@@ -284,6 +284,22 @@ enum ToolMetadata {
             "urls": labelledValues("Web pages."),
             "dates": labelledValues("Other dates, such as an anniversary."),
             "relations": labelledValues("Related people, such as a partner or manager."),
+            "name_prefix": Schema.string("The name prefix."),
+            "first_name": Schema.string("The first name."),
+            "middle_name": Schema.string("The middle name."),
+            "last_name": Schema.string("The last name."),
+            "name_suffix": Schema.string("The name suffix."),
+            "previous_last_name": Schema.string("The previous last name."),
+            "phonetic_first_name": Schema.string("The phonetic first name."),
+            "phonetic_middle_name": Schema.string("The phonetic middle name."),
+            "phonetic_last_name": Schema.string("The phonetic last name."),
+            "phonetic_company": Schema.string("The phonetic company."),
+            "social_profiles": labelledValues("Social network accounts."),
+            "instant_messages": labelledValues("Messaging accounts."),
+            "has_photo": Schema.boolean("True when the card has a picture."),
+            "accounts": Schema.stringList("The accounts this contact is kept in."),
+            "note": Schema.string("The note on the card."),
+            "note_unavailable": Schema.string("Why the note couldn't be read."),
         ],
         required: ["id", "name"]
     )

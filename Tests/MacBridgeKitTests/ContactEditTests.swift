@@ -111,6 +111,30 @@ struct ContactChangeTests {
     }
 }
 
+@Suite("Contact notes")
+struct ContactNoteTests {
+
+    @Test("Notes keep their line breaks, and linked cards' copies are said once")
+    func parse() {
+        #expect(ContactNotes.parse("one\ntwo\u{1E}one\ntwo\u{1E}three\u{1E}\n") == ["one\ntwo", "three"])
+        #expect(ContactNotes.parse("") == [])
+        #expect(ContactNotes.parse("\u{1D}") == nil)
+        #expect(ContactNotes.parse("\u{1D}one\u{1E}") == ["one"])
+    }
+
+    @Test("The rest of the card is in the details")
+    func everyField() {
+        let card = ContactFixture.full().mutableCopy() as! CNMutableContact
+        card.middleName = "Q"
+        card.instantMessageAddresses = [
+            CNLabeledValue(label: nil, value: CNInstantMessageAddress(username: "zq", service: "Skype"))
+        ]
+        let details = ContactMapping.details(card).objectValue
+        #expect(details?["middle_name"]?.stringValue == "Q")
+        #expect(details?["instant_messages"]?.arrayValue?.count == 1)
+    }
+}
+
 @Suite("Contact approval")
 struct ContactApprovalTests {
 
