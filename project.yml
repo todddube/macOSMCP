@@ -44,7 +44,7 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.9.9"
+    MARKETING_VERSION: "0.10.0"
     # The fallback for builds outside `make`: `make app` overrides it with the git
     # commit count, so the build number rises with every commit.
     CURRENT_PROJECT_VERSION: "10"
@@ -126,7 +126,7 @@ targets:
         NSCalendarsWriteOnlyAccessUsageDescription: MacBridge lets the AI assistants you connect add events to your calendars.
         NSRemindersUsageDescription: MacBridge lets the AI assistants you connect read and manage your reminders.
         NSRemindersFullAccessUsageDescription: MacBridge lets the AI assistants you connect read and manage your reminders.
-        NSContactsUsageDescription: MacBridge lets the AI assistants you connect look up people in your contacts. It never changes them.
+        NSContactsUsageDescription: MacBridge lets the AI assistants you connect look up people in your contacts, and add or change them. It asks you before changing one.
         # Set for distribution; Finder and the App Store both read it.
         LSApplicationCategoryType: public.app-category.productivity
     # Entitlements are GENERATED from these properties, the same as Info.plist.

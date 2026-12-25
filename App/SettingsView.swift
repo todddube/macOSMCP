@@ -121,7 +121,7 @@ private struct SafetySettings: View {
                     Text("Read-only")
                     Text(model.policy.readOnly
                          ? "Clients can read your calendars, reminders and contacts but not change them."
-                         : "Clients can add, change and complete events and reminders. Contacts are never changed.")
+                         : "Clients can add and change events, reminders and contacts. Changes to a contact ask you first.")
                 }
                 Toggle(isOn: $model.policy.confirmDestructive) {
                     Text("Ask before deleting")

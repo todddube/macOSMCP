@@ -11,6 +11,8 @@ published; MacBridge now counts up to 1.0. Every green push to main is tagged
 release from `make release` / `make publish` will be the first non-pre-release. The repo is public. CI is green on
 `main`, with 376 tests.
 
+**0.10.0 (2026-12-25)** adds and edits contacts, each change to an existing one approved by you.
+
 **0.9.9 (2026-12-25)** adds `contacts_count`.
 
 **0.9.8 (2026-12-25)** replaces the panel's bridge with a graph of calls by app, changes, failures
@@ -149,6 +151,8 @@ nor glass buttons:
 - [ ] The wider menu-bar icon sits well beside its neighbours, and the splash still lands on it.
 - [ ] Ask Claude for a phone number, for upcoming birthdays, and to push overdue reminders to Monday.
 - [ ] A reminder with two early alerts shows both in Reminders.app.
+- [ ] Change a test contact: the prompt shows old and new, Cancel changes nothing, and the change
+      appears in Contacts.app. Add it to a list and take it out again.
 
 ### Access badge (new, 2026-12-13)
 

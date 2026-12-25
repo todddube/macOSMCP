@@ -2,7 +2,7 @@
 //  ContactsService.swift
 //  MacBridgeKit · MacBridge
 //
-//  Every Contacts operation. Reads only.
+//  The Contacts reads, and what the writes share with them.
 //
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
@@ -13,17 +13,20 @@ import MCP
 
 /// Every Contacts operation, backed by the Contacts framework on this Mac.
 ///
-/// Reads only, by design: nothing here can add, change or delete a contact, so there
-/// is no `CNSaveRequest` anywhere in MacBridge. An actor, like the other services, to
-/// keep the blocking fetches off everyone else's threads; no `CNContact` leaves it.
+/// The reads are here and the writes in `ContactsEditing.swift`. An actor, like the
+/// other services, to keep the blocking fetches off everyone else's threads; no
+/// `CNContact` leaves it.
 public actor ContactsService {
+
+    /// What the user has been asked to approve and not yet been used.
+    var approvals = ContactApprovals()
 
     /// Creates a service; access is requested on first use.
     public init() {}
 
     /// A fresh store per call. They are cheap, and one made before access was granted
     /// can go on answering as if it hadn't been.
-    private func openStore() async throws -> CNContactStore {
+    func openStore() async throws -> CNContactStore {
         try await ContactsAuthorization.ensureAccess()
         return CNContactStore()
     }
@@ -161,8 +164,9 @@ public actor ContactsService {
     }
 
     /// Every account with the name it is shown by, the same in each tool's results.
-    private static func accounts(in store: CNContactStore) throws -> [(CNContainer, String)] {
-        let containers = try store.containers(matching: nil)
+    static func accounts(in store: CNContactStore) throws -> [(CNContainer, String)] {
+        // By identifier, so accounts sharing a name are numbered the same every time.
+        let containers = try store.containers(matching: nil).sorted { $0.identifier < $1.identifier }
         let names = ContactMapping.accountNames(containers.map { ($0.name, $0.type) })
         return Array(zip(containers, names))
     }
@@ -225,7 +229,7 @@ public actor ContactsService {
     // MARK: - Shared helpers
 
     /// The group with this id, or this name in any letter case.
-    private static func resolveGroup(_ text: String, in store: CNContactStore) throws -> CNGroup {
+    static func resolveGroup(_ text: String, in store: CNContactStore) throws -> CNGroup {
         let groups: [CNGroup]
         do { groups = try store.groups(matching: nil) } catch { throw readFailed(error) }
         if let byID = groups.first(where: { $0.identifier == text }) { return byID }
@@ -239,7 +243,7 @@ public actor ContactsService {
         return match
     }
 
-    private static func readFailed(_ error: Error) -> MacBridgeError {
+    static func readFailed(_ error: Error) -> MacBridgeError {
         .readFailed(domain: .contacts, underlying: error.localizedDescription)
     }
 }

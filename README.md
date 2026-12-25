@@ -6,8 +6,8 @@
 ![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey.svg)
 ![Swift](https://img.shields.io/badge/Swift-6-orange.svg)
 
-**v0.9.9** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
-and write access to your **Calendar** and **Reminders**, and read-only access to your **Contacts**, entirely on your Mac.
+**v0.10.0** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
+and write access to your **Calendar**, **Reminders** and **Contacts**, entirely on your Mac.
 
 Swift package + Xcode app. No Python, no Node, and no network use except **Check for Updates…**,
 when you click it. Requires macOS 14+. Free to use, modify and share under the
@@ -21,7 +21,7 @@ when you click it. Requires macOS 14+. Free to use, modify and share under the
                                  ▼
                     MacBridge.app (menu bar)     ← the same binary, launched with no arguments
                     ├─ BridgeServer      one connection per client, kernel-verified identity
-                    ├─ ToolRegistry      28 tools, name → handler table
+                    ├─ ToolRegistry      32 tools, name → handler table
                     ├─ ActivityLog       what the menu bar shows
                     └─ MacBridgeKit      EventKit and Contacts live here; TCC is granted once, to the app
 ```
@@ -37,8 +37,9 @@ iCloud, Google, Exchange or other accounts set up in Calendar shows up too).
 - MacBridge talks to EventKit on your Mac and to nothing else. It makes no network connections
   except **Check for Updates…** when you click it, and has no analytics. Your AI client does send
   what it reads to its own service, as it does with anything else you share with it.
-- **Contacts can only be read.** No tool can add, change or delete one, and it's optional: skip the
-  permission and everything else works. Contact notes are never read.
+- **Changing a contact asks you first**, every time, showing the old and new values. MacBridge can
+  add contacts and edit them, but can't delete or merge them, and never reads or writes notes.
+  Contacts is optional: skip the permission and everything else works.
 - Access to each app's data is granted once, to the app, through macOS's own permission
   prompts, and can be revoked in System Settings › Privacy & Security.
 - **Ask before deleting** (on by default) shows a prompt you must approve before any event,
@@ -54,10 +55,10 @@ iCloud, Google, Exchange or other accounts set up in Calendar shows up too).
 
 ## Tools
 
-| | Calendar (13) | Reminders (11) | Contacts (4) |
+| | Calendar (13) | Reminders (11) | Contacts (8) |
 |---|---|---|---|
 | Read | `calendar_list_calendars`, `calendar_search_events`, `calendar_find_available_times`, `calendar_check_conflicts`, `calendar_summarize_time` | `reminders_list_lists`, `reminders_search_reminders` | `contacts_search_contacts`, `contacts_count`, `contacts_list_groups`, `contacts_list_birthdays` |
-| Write | `calendar_create_event`, `calendar_update_event`, `calendar_reschedule_event`, `calendar_open_event`, `calendar_create_calendar`, `calendar_update_calendar` | `reminders_create_reminder`, `reminders_update_reminder`, `reminders_bulk_update`, `reminders_complete_reminder`, `reminders_open_reminder`, `reminders_create_list`, `reminders_update_list` | none |
+| Write | `calendar_create_event`, `calendar_update_event`, `calendar_reschedule_event`, `calendar_open_event`, `calendar_create_calendar`, `calendar_update_calendar` | `reminders_create_reminder`, `reminders_update_reminder`, `reminders_bulk_update`, `reminders_complete_reminder`, `reminders_open_reminder`, `reminders_create_list`, `reminders_update_list` | `contacts_create_contact`, `contacts_update_contact`, `contacts_add_to_group`, `contacts_remove_from_group` |
 | Destructive | `calendar_cancel_event`, `calendar_delete_calendar` | `reminders_delete_reminder`, `reminders_delete_list` | none |
 
 One search tool per domain rather than several narrow ones: today's schedule, a text search,
@@ -78,6 +79,13 @@ Highlights of what the two search tools answer:
 
 - **"What changed since yesterday?"** Both searches take `changed_after`, and results then say when
   each item was `modified_at`.
+
+`contacts_create_contact` adds a person or company and refuses a name that already exists unless
+told otherwise. `contacts_update_contact` changes names, company, job title and birthday, and adds or
+removes phones, emails and addresses one at a time, so nothing is lost by being left out. A contact
+kept in two accounts is changed one account at a time. macOS may refuse to save a card that has
+a note, because MacBridge isn't allowed to touch notes; edit those in Contacts. `contacts_add_to_group` and
+`contacts_remove_from_group` manage lists. Changes sync to iCloud, Google or wherever the card lives.
 
 `calendar_summarize_time` answers "how much of my week is meetings?" with busy hours per day and per
 calendar. Overlapping events count once and all-day events are counted apart, which a model adding
@@ -194,7 +202,7 @@ MacBridge does nothing on its own — a client has to be told to run `macbridge 
 panel states where you are:
 
 ```
-  ● MacBridge                                28 tools
+  ● MacBridge                                32 tools
     Listening — 12 calls, 1 failed
 
   Activity                          65 calls in 15 min
@@ -408,6 +416,12 @@ Copyright © 2026 Todd Dube. Released under the [MIT License](LICENSE): free to 
 and distribute, with no warranty. Every source file carries the copyright notice in its header.
 
 ## Version history
+
+**0.10.0** · 2026-12-25 — Add and edit contacts.
+Four new tools, 32 in all: `contacts_create_contact`, `contacts_update_contact`,
+`contacts_add_to_group` and `contacts_remove_from_group`. Every change to an existing contact waits
+for your approval in MacBridge, showing old and new values, even with Ask before deleting off.
+Read-only refuses them all. There is no delete or merge, and notes are never touched.
 
 **0.9.9** · 2026-12-25 — How many contacts you have.
 `contacts_count` gives the number of people and companies, with linked cards counted once, and how

@@ -101,7 +101,7 @@ public enum ActivitySummary {
     private static let pastTense: [String: String] = [
         "List": "Listed", "Search": "Searched", "Create": "Created", "Update": "Updated",
         "Reschedule": "Rescheduled", "Cancel": "Cancelled", "Open": "Opened", "Find": "Found",
-        "Check": "Checked", "Count": "Counted", "Summarize": "Summarized", "Complete": "Completed", "Delete": "Deleted",
+        "Check": "Checked", "Count": "Counted", "Add": "Added", "Remove": "Removed", "Summarize": "Summarized", "Complete": "Completed", "Delete": "Deleted",
     ]
 
     /// What a call did, for a person rather than a model: `calendar_search_events`

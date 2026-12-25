@@ -75,7 +75,7 @@
       <EnvironmentVariables>
          <EnvironmentVariable
             key = "MACBRIDGE_LIVE"
-            value = "[&quot;isEnabled&quot;: false, &quot;value&quot;: &quot;1&quot;]"
+            value = "[&quot;value&quot;: &quot;1&quot;, &quot;isEnabled&quot;: false]"
             isEnabled = "YES">
          </EnvironmentVariable>
       </EnvironmentVariables>

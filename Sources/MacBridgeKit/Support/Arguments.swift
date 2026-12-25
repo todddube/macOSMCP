@@ -16,7 +16,8 @@ import MCP
 /// key named, so a model that guesses a parameter wrong gets a message it can
 /// act on rather than a generic decode failure.
 public struct Arguments {
-    private let raw: [String: Value]
+    /// The call as sent, to tell one call from another.
+    let raw: [String: Value]
 
     /// Wraps a call's raw arguments; a call with none behaves as an empty object.
     public init(_ raw: [String: Value]?) {
@@ -89,6 +90,15 @@ public struct Arguments {
             )
         }
         return url
+    }
+
+    /// The entries of an array argument; empty when absent or null.
+    public func values(_ key: String) throws -> [Value] {
+        guard let value = raw[key], !isExplicitNull(key) else { return [] }
+        guard let array = value.arrayValue else {
+            throw MacBridgeError.invalidArgument(name: key, reason: "expected an array")
+        }
+        return array
     }
 
     // MARK: Numbers & booleans

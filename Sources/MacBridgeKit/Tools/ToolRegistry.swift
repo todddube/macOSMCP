@@ -59,6 +59,10 @@ public actor ToolRegistry {
             "reminders_delete_list":         { try await reminders.deleteList($0) },
 
             "contacts_search_contacts":      { try await contacts.searchContacts($0) },
+            "contacts_create_contact":       { try await contacts.createContact($0) },
+            "contacts_update_contact":       { try await contacts.updateContact($0) },
+            "contacts_add_to_group":         { try await contacts.setMembership($0, member: true) },
+            "contacts_remove_from_group":    { try await contacts.setMembership($0, member: false) },
             "contacts_count":                { _ in try await contacts.countContacts() },
             "contacts_list_groups":          { _ in try await contacts.listGroups() },
             "contacts_list_birthdays":       { try await contacts.listBirthdays($0) },
@@ -90,6 +94,12 @@ public actor ToolRegistry {
     public nonisolated static var destructiveToolNames: Set<String> {
         Set(definitions().filter { $0.annotations.destructiveHint == true }.map(\.name))
     }
+
+    /// Changes to an existing contact. The user approves every one, whatever Ask
+    /// before deleting says: they overwrite what was there, and sync everywhere.
+    public nonisolated static let alwaysConfirmedToolNames: Set<String> = [
+        "contacts_update_contact", "contacts_add_to_group", "contacts_remove_from_group",
+    ]
 
     /// True when a tool only reads. Used to mark writes in the activity list, where
     /// a delete previously looked identical to a search.
@@ -157,8 +167,9 @@ public actor ToolRegistry {
         return !Recurrence.argumentNames.isDisjoint(with: keys)
     }
 
-    /// Whether a call ``mayRemoveData(_:arguments:)`` flagged really needs asking
-    /// about, and what it would remove, in words for the prompt.
+    /// Whether a call ``mayRemoveData(_:arguments:)`` or ``alwaysConfirmedToolNames``
+    /// flagged really needs asking about, and what it would remove or change, in
+    /// words for the prompt.
     ///
     /// A repeat change can turn out not to: making a one-off event repeat loses
     /// nothing, and a change the call would refuse isn't worth asking about. So can
@@ -170,6 +181,11 @@ public actor ToolRegistry {
         }
         if name == "calendar_delete_calendar" {
             return await calendar.deleteCalendarConfirmation(Arguments(arguments))
+        }
+        if Self.alwaysConfirmedToolNames.contains(name) {
+            // Checked first, as dispatch does: a misspelt name is refused, not asked about.
+            guard (try? Self.checkArgumentNames(tool: name, arguments: arguments)) != nil else { return (false, nil) }
+            return await contacts.confirmation(name, Arguments(arguments))
         }
         return (true, await confirmationTarget(name, arguments: arguments))
     }

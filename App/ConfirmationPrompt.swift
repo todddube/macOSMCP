@@ -2,7 +2,7 @@
 //  ConfirmationPrompt.swift
 //  MacBridge (app) · MacBridge
 //
-//  Asks the user before a client deletes anything or changes how an event repeats.
+//  Asks the user before a client deletes, changes a repeat or changes a contact.
 //
 //  Copyright © 2026 Todd Dube. Licensed under the MIT License; see LICENSE.
 //
@@ -10,8 +10,8 @@
 import AppKit
 import MacBridgeKit
 
-/// The alert that asks the user before a client deletes anything or changes how an
-/// event repeats (`calendar_update_event` on a recurring event).
+/// The alert that asks the user before a client deletes anything, changes how an
+/// event repeats (`calendar_update_event` on a recurring event) or changes a contact.
 ///
 /// Not modal. A nested modal run loop entered from a main-actor job does not drain
 /// the main dispatch queue, so every other main-actor hop (all tool calls pass
@@ -76,8 +76,8 @@ enum ConfirmationPrompt {
     /// answers or time runs out. The main actor stays free while this waits.
     ///
     /// - Parameters:
-    ///   - target: what would be removed, in words, when it could be looked up; the
-    ///     alert still asks without it.
+    ///   - target: what would be removed, or for a contact what would change, in
+    ///     words, when it could be looked up; the alert still asks without it.
     ///   - deadline: when the call stops waiting, fixed when the call arrived; the
     ///     alert closes then, and isn't shown at all if too little time remains.
     ///
@@ -131,9 +131,15 @@ enum ConfirmationPrompt {
         current = request
         let end = Date().addingTimeInterval(available)
 
+        let editsContact = ToolRegistry.alwaysConfirmedToolNames.contains(request.tool)
         var details: [String] = []
-        if let target = request.target { details.append("It would delete \(target).") }
-        details.append("This can't be undone.")
+        if editsContact {
+            details.append(request.target ?? "MacBridge couldn't show what would change.")
+            details.append("The change syncs to the contact's account.")
+        } else {
+            if let target = request.target { details.append("It would delete \(target).") }
+            details.append("This can't be undone.")
+        }
 
         // Who is asking, from what the app worked out rather than what the client
         // said about itself. The pid is the macbridge shim's, so it is not shown.
@@ -156,7 +162,8 @@ enum ConfirmationPrompt {
             details: details.joined(separator: "\n\n"),
             source: source,
             countdown: countdown,
-            confirmTitle: request.tool == "calendar_update_event" ? "Change Repeat" : "Delete"
+            confirmTitle: editsContact ? "Change" : request.tool == "calendar_update_event" ? "Change Repeat" : "Delete",
+            destructive: !editsContact
         )
         panel.onAnswer = { [unowned request] approved in
             complete(request, approved ? .approved : .declined)
@@ -207,6 +214,8 @@ enum ConfirmationPrompt {
         case "reminders_delete_reminder": return "delete a reminder"
         case "reminders_delete_list": return "delete a reminder list"
         case "calendar_update_event": return "change how an event repeats"
+        case "contacts_update_contact": return "change a contact"
+        case "contacts_add_to_group", "contacts_remove_from_group": return "change a contact list"
         default: return "run \(tool)"
         }
     }
@@ -225,7 +234,8 @@ private final class PromptPanel: NSPanel {
     /// Called with the user's answer; the owner resolves the request once.
     var onAnswer: ((Bool) -> Void)?
 
-    init(title: String, details: String, source: String, countdown: NSTextField, confirmTitle: String) {
+    init(title: String, details: String, source: String, countdown: NSTextField, confirmTitle: String,
+         destructive: Bool) {
         super.init(
             contentRect: .zero,
             styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
@@ -251,19 +261,18 @@ private final class PromptPanel: NSPanel {
 
         let heading = NSTextField(wrappingLabelWithString: title)
         heading.font = .boldSystemFont(ofSize: NSFont.systemFontSize + 2)
-        let body = NSTextField(wrappingLabelWithString: details)
-        body.font = .systemFont(ofSize: NSFont.systemFontSize)
+        let body = Self.bodyView(details)
         let origin = NSTextField(wrappingLabelWithString: source)
         origin.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         origin.textColor = .secondaryLabelColor
         origin.lineBreakMode = .byCharWrapping
-        for label in [heading, body, origin, countdown] { label.preferredMaxLayoutWidth = 320 }
+        for label in [heading, origin, countdown] { label.preferredMaxLayoutWidth = 320 }
 
-        // Cancel is not the Return default, only Escape; Delete has no key equivalent.
+        // Cancel is not the Return default, only Escape; the confirm button has no key equivalent.
         let decline = NSButton(title: "Cancel", target: self, action: #selector(decline(_:)))
         decline.keyEquivalent = "\u{1b}"
         let confirm = NSButton(title: confirmTitle, target: self, action: #selector(confirm(_:)))
-        confirm.hasDestructiveAction = true
+        confirm.hasDestructiveAction = destructive
         confirm.keyEquivalent = ""
 
         let buttons = NSStackView(views: [decline, confirm])
@@ -289,6 +298,30 @@ private final class PromptPanel: NSPanel {
         contentView = root
         autorecalculatesKeyViewLoop = true
         setContentSize(root.fittingSize)
+    }
+
+    /// The words of the request: a label, or past `maximumBodyHeight` a scrolling one,
+    /// so a long list of contact changes never pushes the buttons off the screen.
+    private static func bodyView(_ text: String) -> NSView {
+        let width: CGFloat = 320, maximumBodyHeight: CGFloat = 320
+        let label = NSTextField(wrappingLabelWithString: text)
+        label.font = .systemFont(ofSize: NSFont.systemFontSize)
+        label.preferredMaxLayoutWidth = width
+        guard label.fittingSize.height > maximumBodyHeight else { return label }
+
+        let scroll = NSTextView.scrollableTextView()
+        scroll.drawsBackground = false
+        scroll.scrollerStyle = .legacy  // Always visible, so it's clear there is more.
+        if let textView = scroll.documentView as? NSTextView {
+            textView.string = text
+            textView.font = label.font
+            textView.textColor = .labelColor
+            textView.isEditable = false
+            textView.drawsBackground = false
+        }
+        scroll.widthAnchor.constraint(equalToConstant: width).isActive = true
+        scroll.heightAnchor.constraint(equalToConstant: maximumBodyHeight).isActive = true
+        return scroll
     }
 
     override var canBecomeKey: Bool { true }

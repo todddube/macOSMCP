@@ -25,7 +25,8 @@ public struct AccessPolicy: Equatable, Sendable {
     /// Calendar or Reminders, still work.
     public var readOnly: Bool
 
-    /// Ask the user before running a destructive tool (delete or cancel).
+    /// Ask the user before running a destructive tool (delete or cancel). Changing an
+    /// existing contact is asked about even when this is off.
     public var confirmDestructive: Bool
 
     /// The defaults: everything allowed, deleting confirmed.
@@ -45,7 +46,7 @@ public struct AccessPolicy: Equatable, Sendable {
 
     /// The decision for a call to `tool`.
     ///
-    /// `.confirm` means the call may remove data; the caller asks
+    /// `.confirm` means the call may remove data or change an existing contact; the caller asks
     /// ``ToolRegistry/confirmation(_:arguments:)`` whether it really does.
     /// `arguments` has no default: left out, a repeat change would be allowed
     /// without asking.
@@ -53,7 +54,8 @@ public struct AccessPolicy: Equatable, Sendable {
         if readOnly && ToolRegistry.changesData(tool) {
             return .refuse(Self.readOnlyRefusal(tool))
         }
-        if confirmDestructive && ToolRegistry.mayRemoveData(tool, arguments: arguments) {
+        if ToolRegistry.alwaysConfirmedToolNames.contains(tool)
+            || (confirmDestructive && ToolRegistry.mayRemoveData(tool, arguments: arguments)) {
             return .confirm
         }
         return .allow
@@ -98,7 +100,13 @@ public struct AccessPolicy: Equatable, Sendable {
 
     /// `mcp --direct` has no app to show a confirmation in.
     public static func cannotConfirm(_ tool: String) -> String {
-        """
+        if ToolRegistry.alwaysConfirmedToolNames.contains(tool) {
+            return """
+            \(tool) needs the user's confirmation, which `macbridge mcp --direct` has no way to \
+            show, so nothing was changed. Run MacBridge through the app (`macbridge mcp`).
+            """
+        }
+        return """
         \(tool) needs the user's confirmation, which `macbridge mcp --direct` has no way to \
         show, so nothing was changed. Run MacBridge through the app (`macbridge mcp`), or \
         turn off Ask before deleting in MacBridge's Settings › Safety.

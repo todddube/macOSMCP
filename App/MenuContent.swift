@@ -135,7 +135,7 @@ struct MenuContent: View {
             }
             Text(readOnly
                  ? "See your calendars, reminders and contacts, and change nothing."
-                 : "Also add, change and complete events and reminders. Contacts are never changed.")
+                 : "Also add and change events, reminders and contacts. Changes to a contact ask you first.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -248,7 +248,7 @@ struct MenuContent: View {
         if model.isRestricted(domain) { return "Managed by your organization" }
         let status = model.statusText(domain)
         return domain.isRequired ? status.prefix(1).uppercased() + status.dropFirst()
-            : "Optional: look up people, never change them"
+            : "Optional: look up, add and change people"
     }
 
     // MARK: Clients

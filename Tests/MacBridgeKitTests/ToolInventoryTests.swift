@@ -24,12 +24,12 @@ struct ToolInventoryTests {
 
     let tools = ToolRegistry.definitions()
 
-    @Test("The expected 28 tools are present: 13 calendar, 11 reminders, 4 contacts")
+    @Test("The expected 32 tools are present: 13 calendar, 11 reminders, 8 contacts")
     func inventorySize() {
-        #expect(tools.count == 28)
+        #expect(tools.count == 32)
         #expect(tools.filter { $0.name.hasPrefix("calendar_") }.count == 13)
         #expect(tools.filter { $0.name.hasPrefix("reminders_") }.count == 11)
-        #expect(tools.filter { $0.name.hasPrefix("contacts_") }.count == 4)
+        #expect(tools.filter { $0.name.hasPrefix("contacts_") }.count == 8)
     }
 
     @Test("Tool names are unique")
@@ -84,11 +84,11 @@ struct ToolInventoryTests {
         ])
     }
 
-    @Test("Every Contacts tool only reads")
-    func contactsAreReadOnly() {
-        for tool in tools where tool.name.hasPrefix("contacts_") {
-            #expect(tool.annotations.readOnlyHint == true, "'\(tool.name)' must be read-only")
-        }
+    @Test("Contacts can be added and changed, never deleted or merged")
+    func contactWrites() {
+        let writes = tools.filter { $0.name.hasPrefix("contacts_") && $0.annotations.readOnlyHint != true }.map(\.name)
+        #expect(Set(writes) == ToolRegistry.alwaysConfirmedToolNames.union(["contacts_create_contact"]))
+        #expect(!tools.contains { $0.name.hasPrefix("contacts_") && ($0.name.contains("delete") || $0.name.contains("merge")) })
     }
 
     @Test("Read-only tools are never also marked destructive")
@@ -105,7 +105,7 @@ struct ToolInventoryTests {
         for tool in tools where tool.annotations.readOnlyHint != true {
             let properties = tool.inputSchema.objectValue?["properties"]?.objectValue ?? [:]
             let required = Set(tool.inputSchema.objectValue?["required"]?.arrayValue?.compactMap(\.stringValue) ?? [])
-            for key in ["event_id", "reminder_id", "reminder_ids"] where properties[key] != nil {
+            for key in ["event_id", "reminder_id", "reminder_ids", "contact_id"] where properties[key] != nil {
                 #expect(required.contains(key), "'\(tool.name)' should require '\(key)'")
             }
         }
