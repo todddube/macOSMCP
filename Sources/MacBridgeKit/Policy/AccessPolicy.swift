@@ -10,7 +10,7 @@
 import Foundation
 import MCP
 
-/// What connected clients may do, as the user set it in Settings › Safety (Read-only
+/// What connected clients may do, as the user set it in Settings › Safety (read-only, per domain,
 /// is also switchable from the menu-bar panel and the icon's right-click menu).
 ///
 /// Decides each call before it runs: allow it, refuse it with a message the model
@@ -21,9 +21,15 @@ import MCP
 /// client can't step around Read-only by running without the app.
 public struct AccessPolicy: Equatable, Sendable {
 
-    /// Refuse every tool that changes data. Reads, and revealing an item in
-    /// Calendar or Reminders, still work.
-    public var readOnly: Bool
+    /// The domains whose data may not be changed: their tools that do are refused.
+    /// Reads, and revealing an item in Calendar or Reminders, still work.
+    public var readOnlyDomains: Set<MacDomain>
+
+    /// True when nothing at all may be changed. Setting it switches every domain.
+    public var readOnly: Bool {
+        get { readOnlyDomains.count == MacDomain.allCases.count }
+        set { readOnlyDomains = newValue ? Set(MacDomain.allCases) : [] }
+    }
 
     /// Ask the user before running a destructive tool (delete or cancel). Changing an
     /// existing contact is asked about even when this is off.
@@ -31,8 +37,21 @@ public struct AccessPolicy: Equatable, Sendable {
 
     /// The defaults: everything allowed, deleting confirmed.
     public init(readOnly: Bool = false, confirmDestructive: Bool = true) {
-        self.readOnly = readOnly
+        self.init(readOnlyDomains: readOnly ? Set(MacDomain.allCases) : [], confirmDestructive: confirmDestructive)
+    }
+
+    /// Only `readOnlyDomains` are protected from changes.
+    public init(readOnlyDomains: Set<MacDomain>, confirmDestructive: Bool = true) {
+        self.readOnlyDomains = readOnlyDomains
         self.confirmDestructive = confirmDestructive
+    }
+
+    /// Whether one domain is read-only.
+    public subscript(readOnly domain: MacDomain) -> Bool {
+        get { readOnlyDomains.contains(domain) }
+        set {
+            if newValue { readOnlyDomains.insert(domain) } else { readOnlyDomains.remove(domain) }
+        }
     }
 
     /// What to do with one call.
@@ -51,8 +70,8 @@ public struct AccessPolicy: Equatable, Sendable {
     /// `arguments` has no default: left out, a repeat change would be allowed
     /// without asking.
     public func decision(for tool: String, arguments: [String: Value]?) -> Decision {
-        if readOnly && ToolRegistry.changesData(tool) {
-            return .refuse(Self.readOnlyRefusal(tool))
+        if let domain = ToolRegistry.domain(of: tool), self[readOnly: domain], ToolRegistry.changesData(tool) {
+            return .refuse(Self.readOnlyRefusal(tool, domain: domain))
         }
         if ToolRegistry.alwaysConfirmedToolNames.contains(tool)
             || (confirmDestructive && ToolRegistry.mayRemoveData(tool, arguments: arguments)) {
@@ -65,10 +84,11 @@ public struct AccessPolicy: Equatable, Sendable {
     // Written for the model: what happened, that nothing changed, and what the user
     // can do, so it reports back instead of retrying or trying another tool.
 
-    static func readOnlyRefusal(_ tool: String) -> String {
+    static func readOnlyRefusal(_ tool: String, domain: MacDomain) -> String {
         """
-        MacBridge is in read-only mode, so \(tool) was not run and nothing was changed. \
-        Tell the user; they can turn off Read-only in the MacBridge menu-bar panel.
+        MacBridge has \(domain.displayName) set to Read only, so \(tool) was not run and nothing was \
+        changed. Tell the user; they can switch \(domain.displayName) to Read & write in the MacBridge \
+        menu-bar panel.
         """
     }
 
@@ -115,7 +135,10 @@ public struct AccessPolicy: Equatable, Sendable {
 
     // MARK: Storage
 
+    /// The single switch of 0.11 and earlier: read for a domain not set since, and
+    /// kept written for those builds.
     private static let readOnlyKey = "accessPolicy.readOnly"
+    private static func readOnlyKey(_ domain: MacDomain) -> String { readOnlyKey + "." + domain.rawValue }
     private static let confirmDestructiveKey = "accessPolicy.confirmDestructive"
 
     /// The app's own defaults domain, from either face of the binary.
@@ -133,15 +156,22 @@ public struct AccessPolicy: Equatable, Sendable {
 
     /// The stored policy, or the defaults where nothing is stored.
     public static func load(from defaults: UserDefaults = sharedDefaults) -> AccessPolicy {
-        AccessPolicy(
-            readOnly: defaults.bool(forKey: readOnlyKey),
+        let all = defaults.bool(forKey: readOnlyKey)
+        return AccessPolicy(
+            readOnlyDomains: Set(MacDomain.allCases.filter {
+                defaults.object(forKey: readOnlyKey($0)) as? Bool ?? all
+            }),
             confirmDestructive: defaults.object(forKey: confirmDestructiveKey) as? Bool ?? true
         )
     }
 
     /// Store this policy.
     public func save(to defaults: UserDefaults = sharedDefaults) {
-        defaults.set(readOnly, forKey: Self.readOnlyKey)
+        for domain in MacDomain.allCases {
+            defaults.set(self[readOnly: domain], forKey: Self.readOnlyKey(domain))
+        }
+        // Older builds read only this; any lock keeps them from writing at all.
+        defaults.set(!readOnlyDomains.isEmpty, forKey: Self.readOnlyKey)
         defaults.set(confirmDestructive, forKey: Self.confirmDestructiveKey)
     }
 }

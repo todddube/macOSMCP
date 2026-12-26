@@ -94,16 +94,16 @@ final class StatusItemController: NSObject {
         }
         if !installed.isEmpty { menu.addItem(.separator()) }
 
-        // The same switch as Settings › Safety, so the badge on the icon can be
-        // flipped from where it's seen.
-        let readOnly = item("Read-only", #selector(toggleReadOnly))
-        readOnly.state = model.policy.readOnly ? .on : .off
-        readOnly.image = NSImage(systemSymbolName: model.policy.readOnly ? "lock.fill" : "pencil",
-                                 accessibilityDescription: nil)
-        readOnly.toolTip = model.policy.readOnly
-            ? "Clients can read your calendars, reminders and contacts but not change them."
-            : "Clients can add, change and complete events and reminders. Choose to make them read-only."
-        menu.addItem(readOnly)
+        // The same switches as Settings › Safety, so the badge on the icon can be
+        // flipped from where it's seen. Ticked means read-only.
+        for domain in MacDomain.allCases {
+            let locked = model.policy[readOnly: domain]
+            let entry = item("\(domain.displayName) Read-only", #selector(toggleReadOnly))
+            entry.representedObject = domain.rawValue
+            entry.state = locked ? .on : .off
+            entry.image = NSImage(systemSymbolName: locked ? "lock.fill" : "pencil", accessibilityDescription: nil)
+            menu.addItem(entry)
+        }
         menu.addItem(.separator())
 
         menu.addItem(item("About MacBridge", #selector(showAbout)))
@@ -127,7 +127,10 @@ final class StatusItemController: NSObject {
         return item
     }
 
-    @objc private func toggleReadOnly() { model.policy.readOnly.toggle() }
+    @objc private func toggleReadOnly(_ sender: NSMenuItem) {
+        guard let domain = (sender.representedObject as? String).flatMap(MacDomain.init) else { return }
+        model.policy[readOnly: domain].toggle()
+    }
     @objc private func showAbout() { AboutWindow.show() }
     @objc private func openSettings() { settings.open() }
     @objc private func checkForUpdates() { UpdatePrompt.checkNow() }

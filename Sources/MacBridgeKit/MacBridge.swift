@@ -13,11 +13,11 @@ import Foundation
 public enum MacBridge {
     public static let serverName = "macbridge"
     /// Must match MARKETING_VERSION in project.yml; `VersionTests` fails if they drift.
-    public static let version = "0.11.1"
+    public static let version = "0.12.0"
 
     /// The day `version` was cut, as YYYY-MM-DD. Bump it with `version`; `VersionTests`
     /// checks it against the newest entry in the README's version history.
-    public static let releaseDate = "2026-12-25"
+    public static let releaseDate = "2026-12-26"
 
     /// The release date for people, in their locale: "November 20, 2026".
     /// Read and written in UTC, so no time zone moves it to another day. Falls back
@@ -35,7 +35,7 @@ public enum MacBridge {
         return day.formatted(style)
     }
 
-    /// Version and release date together, as people see it: "0.11.1 · December 25, 2026".
+    /// Version and release date together, as people see it: "0.12.0 · December 26, 2026".
     public static var versionWithDate: String {
         "\(version) · \(releaseDateText)"
     }

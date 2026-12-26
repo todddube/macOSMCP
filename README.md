@@ -6,7 +6,7 @@
 ![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey.svg)
 ![Swift](https://img.shields.io/badge/Swift-6-orange.svg)
 
-**v0.11.1** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
+**v0.12.0** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
 and write access to your **Calendar**, **Reminders** and **Contacts**, entirely on your Mac.
 
 Swift package + Xcode app. No Python, no Node, and no network use except **Check for Updates…**,
@@ -44,9 +44,9 @@ iCloud, Google, Exchange or other accounts set up in Calendar shows up too).
 - Access to each app's data is granted once, to the app, through macOS's own permission
   prompts, and can be revoked in System Settings › Privacy & Security.
 - **Ask before deleting** (on by default) shows a prompt you must approve before any event,
-  reminder or list is deleted. **Read-only** blocks every change.
+  reminder or list is deleted. Calendar, Reminders and Contacts can each be set to **Read only**.
 - **You can always see which mode it's in.** The menu-bar icon carries a corner badge: an orange
-  ✎ pencil while clients may make changes, a 🔒 lock in Read-only. Switch it from the panel,
+  ✎ pencil while clients may change anything, a 🔒 lock when all three are Read only. Switch each from the panel,
   the icon's right-click menu, or Settings › Safety.
 - Only your user account can reach the bridge, and the app checks which program is calling
   rather than trusting what the client says about itself.
@@ -219,7 +219,10 @@ panel states where you are:
     Searched events            14 events   2:02 PM
     Updated several reminders  updated 6   2:01 PM
 
-  ✎ Clients can          [ Read only | Read & write ]
+  ✎ Clients can
+    Calendars            [ Read only | Read & write ]
+    Reminders            [ Read only | Read & write ]
+    Contacts             [ Read only | Read & write ]
 
   Clients                                 Check Again
     ● Claude Code                           Connected
@@ -233,7 +236,7 @@ panel states where you are:
   [Settings…] [About]                          [Quit]
 ```
 
-**Settings** (⌘, or **Settings…**) has three tabs: **Safety** (Read-only, Ask before deleting),
+**Settings** (⌘, or **Settings…**) has three tabs: **Safety** (Read only or Read & write for each, Ask before deleting),
 **General** (Open MacBridge at login, Show splash screen at launch) and **Diagnostics** (Open
 Log, Copy Diagnostics, Restart Bridge, Relaunch App). Opening MacBridge from Finder also opens
 Settings, so hiding the menu-bar icon never strands you.
@@ -258,9 +261,10 @@ already correct isn't touched. For Claude Code it runs
 `claude mcp add --scope user`. **Manual setup** still copies the command or the JSON, for anyone
 who would rather make the change themselves.
 
-**Safety** controls what every connected client may do. **Read-only** refuses all changes; it
-has a switch in the panel and in the menu-bar icon's right-click menu as well as in Settings, and
-the icon's corner badge (✎ pencil or 🔒 lock) shows which mode is on. Turning on Read-only while a delete is waiting for you refuses it
+**Safety** controls what every connected client may do. Calendar, Reminders and Contacts each
+have their own **Read only** or **Read & write** switch, in the panel and the menu-bar icon's
+right-click menu as well as in Settings. The icon's corner badge is a 🔒 lock only when all three
+are Read only. Switching one to Read only while a change to it is waiting for you refuses it
 even if you then press Allow.
 
 **Ask before deleting** (on by default, in Settings › Safety) shows an alert before any event,
@@ -421,6 +425,10 @@ Copyright © 2026 Todd Dube. Released under the [MIT License](LICENSE): free to 
 and distribute, with no warranty. Every source file carries the copyright notice in its header.
 
 ## Version history
+
+**0.12.0** · 2026-12-26 — A Read only switch for each.
+Calendar, Reminders and Contacts are each set to Read only or Read & write on their own, in the
+panel, Settings and the icon's right-click menu. If you had Read-only on, all three stay on.
 
 **0.11.1** · 2026-12-25 — Removing from a list works.
 When macOS ignores the removal, MacBridge has the Contacts app do it. A change to a card with a note

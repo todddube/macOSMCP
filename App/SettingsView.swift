@@ -109,7 +109,7 @@ private struct SettingsPane<Content: View>: View {
     }
 }
 
-/// What connected clients may do. Read-only covers every write; asking before
+/// What connected clients may do. Each kind of data can be read-only; asking before
 /// deleting covers the tools that can't be undone.
 private struct SafetySettings: View {
     @ObservedObject var model: AppModel
@@ -117,12 +117,19 @@ private struct SafetySettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: $model.policy.readOnly) {
-                    Text("Read-only")
-                    Text(model.policy.readOnly
-                         ? "Clients can read your calendars, reminders and contacts but not change them."
-                         : "Clients can add and change events, reminders and contacts. Changes to a contact ask you first.")
+                ForEach(MacDomain.allCases, id: \.self) { domain in
+                    Picker(domain.displayName, selection: $model.policy[readOnly: domain]) {
+                        Text("Read only").tag(true)
+                        Text("Read & write").tag(false)
+                    }
+                    .pickerStyle(.segmented)
                 }
+            } header: {
+                Text("Clients can")
+            } footer: {
+                Text("Read only lets clients look but not change. Changes to an existing contact always ask you first.")
+            }
+            Section {
                 Toggle(isOn: $model.policy.confirmDestructive) {
                     Text("Ask before deleting")
                     Text("Deleting an event, reminder or list waits for you to allow it.")

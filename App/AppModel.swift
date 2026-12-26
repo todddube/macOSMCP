@@ -51,7 +51,7 @@ final class AppModel: ObservableObject {
             guard policy != oldValue else { return }
             policy.save()
             BridgeLog.info(
-                "policy: read-only \(policy.readOnly ? "on" : "off"), "
+                "policy: read-only \(policy.readOnlyDomains.map(\.rawValue).sorted().joined(separator: ",")), "
                     + "ask before deleting \(policy.confirmDestructive ? "on" : "off")",
                 category: .app
             )

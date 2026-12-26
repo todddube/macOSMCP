@@ -106,9 +106,9 @@ struct MenuContent: View {
 
     // MARK: Access
 
-    /// Whether clients may write, always shown and switchable here: the menu-bar
-    /// icon's corner badge says the same thing, and Read-only's refusal tells the
-    /// model the user can turn it off in this panel.
+    /// What clients may change, a switch for each kind of data, always shown: the
+    /// menu-bar icon's corner badge sums it up, and a refusal tells the model the user
+    /// can change it in this panel.
     ///
     /// Both modes are named, rather than a switch labelled with one of them, which
     /// left "off" to mean "clients may write".
@@ -125,20 +125,29 @@ struct MenuContent: View {
                     .accessibilityHidden(true)
                 sectionTitle("Clients can")
                 Spacer()
-                Picker("Clients can", selection: $model.policy.readOnly) {
-                    Text("Read only").tag(true)
-                    Text("Read & write").tag(false)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
             }
-            Text(readOnly
-                 ? "See your calendars, reminders and contacts, and change nothing."
-                 : "Also add and change events, reminders and contacts. Changes to a contact ask you first.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            ForEach(MacDomain.allCases, id: \.self) { domain in
+                HStack {
+                    Text(domain.displayName).font(.callout)
+                    Spacer()
+                    Picker(domain.displayName, selection: $model.policy[readOnly: domain]) {
+                        Text("Read only").tag(true)
+                        Text("Read & write").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    .controlSize(.small)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
+            if readOnly || !model.policy[readOnly: .contacts] {
+                Text(readOnly
+                     ? "See your calendars, reminders and contacts, and change nothing."
+                     : "Changes to an existing contact ask you first.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .panelCard(tint: readOnly ? nil : .orange)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: readOnly)

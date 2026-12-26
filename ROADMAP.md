@@ -11,6 +11,8 @@ published; MacBridge now counts up to 1.0. Every green push to main is tagged
 release from `make release` / `make publish` will be the first non-pre-release. The repo is public. CI is green on
 `main`, with 376 tests.
 
+**0.12.0 (2026-12-26)** gives each kind of data its own Read only switch.
+
 **0.11.0 (2026-12-25)** reads the whole contact card, notes included.
 
 **0.10.0 (2026-12-25)** adds and edits contacts, each change to an existing one approved by you.

@@ -241,6 +241,15 @@ extension CalendarService {
         if calendar.isImmutable || calendar.type == .birthday {
             throw MacBridgeError.notWritable(kind: "calendar", identifier: calendar.title)
         }
+        // A calendar that also holds reminders takes them with it when it is renamed or
+        // deleted, so Reminders being read-only covers it too.
+        if calendar.allowedEntityTypes.contains(.reminder), AccessPolicy.load()[readOnly: .reminders] {
+            throw MacBridgeError.invalidArgument(
+                name: "calendar",
+                reason: "'\(calendar.title)' also holds reminders, and Reminders is set to Read only in MacBridge, "
+                    + "so nothing was changed. The user can switch Reminders to Read & write"
+            )
+        }
         return calendar
     }
 }

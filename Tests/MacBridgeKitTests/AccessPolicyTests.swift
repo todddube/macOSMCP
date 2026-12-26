@@ -73,5 +73,31 @@ struct AccessPolicyTests {
         let changed = AccessPolicy(readOnly: true, confirmDestructive: false)
         changed.save(to: defaults)
         #expect(AccessPolicy.load(from: defaults) == changed)
+
+        let mixed = AccessPolicy(readOnlyDomains: [.contacts])
+        mixed.save(to: defaults)
+        #expect(AccessPolicy.load(from: defaults) == mixed)
+    }
+
+    @Test("The single switch of earlier versions still protects everything")
+    func oldSwitch() throws {
+        let suite = "macbridge.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "accessPolicy.readOnly")
+        #expect(AccessPolicy.load(from: defaults).readOnly)
+    }
+
+    @Test("Each domain is switched on its own")
+    func perDomain() {
+        for locked in MacDomain.allCases {
+            let policy = AccessPolicy(readOnlyDomains: [locked])
+            #expect(!policy.readOnly)
+            for tool in ToolRegistry.toolNames where ToolRegistry.changesData(tool) {
+                let refused: Bool
+                if case .refuse = policy.decision(for: tool, arguments: [:]) { refused = true } else { refused = false }
+                #expect(refused == (ToolRegistry.domain(of: tool) == locked), "\(tool) with \(locked) read-only")
+            }
+        }
     }
 }
