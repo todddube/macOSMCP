@@ -235,6 +235,12 @@ Sources: [EventKit](https://developer.apple.com/documentation/eventkit),
 [MCP 2026-07-28 changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog),
 [swift-sdk PR #314](https://github.com/modelcontextprotocol/swift-sdk/pull/314).
 
+## Contacts cleanup (proposed 2026-12-30)
+
+Tools to find duplicates and problem cards, then merge, delete and batch-fix them safely.
+Nothing is built yet. Plan, platform limits and open questions:
+[docs/contacts-cleanup.md](docs/contacts-cleanup.md).
+
 ## To start thinking about
 
 Decisions that shape the next few releases, though none is urgent this week.
