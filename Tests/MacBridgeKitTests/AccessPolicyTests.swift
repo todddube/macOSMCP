@@ -44,6 +44,22 @@ struct AccessPolicyTests {
         }
     }
 
+    @Test("Deleting or merging contacts is refused unless switched on, and then always asked about",
+          arguments: ["contacts_delete", "contacts_merge"])
+    func contactRemoval(tool: String) {
+        var policy = AccessPolicy(confirmDestructive: false)
+        guard case .refuse(let message) = policy.decision(for: tool, arguments: nil) else {
+            Issue.record("\(tool) should be refused by default")
+            return
+        }
+        #expect(message.contains("nothing"))
+        policy.allowContactRemoval = true
+        #expect(policy.decision(for: tool, arguments: nil) == .confirm)
+        policy[readOnly: .contacts] = true
+        #expect(policy.decision(for: tool, arguments: nil) != .confirm)
+        #expect(policy.decision(for: tool, arguments: nil) != .allow)
+    }
+
     @Test("Changing an event's repeat is held for confirmation; other edits aren't")
     func repeatChange() {
         let policy = AccessPolicy()
@@ -98,6 +114,27 @@ struct AccessPolicyTests {
                 if case .refuse = policy.decision(for: tool, arguments: [:]) { refused = true } else { refused = false }
                 #expect(refused == (ToolRegistry.domain(of: tool) == locked), "\(tool) with \(locked) read-only")
             }
+        }
+    }
+
+    @Test("The contact removal switch is stored, and off when nothing is")
+    func removalStored() throws {
+        let name = "macbridge.tests.removal"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.removePersistentDomain(forName: name)
+        #expect(!AccessPolicy.load(from: defaults).allowContactRemoval)
+        var policy = AccessPolicy()
+        policy.allowContactRemoval = true
+        policy.save(to: defaults)
+        #expect(AccessPolicy.load(from: defaults).allowContactRemoval)
+    }
+
+    @Test("Search refuses a group together with an account, before asking for access")
+    func groupWithAccount() async {
+        await #expect(throws: MacBridgeError.self) {
+            _ = try await ContactsService().searchContacts(
+                Arguments(["group": .string("Any"), "account": .string("Any")]))
         }
     }
 }

@@ -38,11 +38,15 @@ public actor ContactsService {
         let id = args.optionalString("contact_id")
         let query = args.optionalString("query")
         let groupName = args.optionalString("group")
+        let accountName = args.optionalString("account")
+        if groupName != nil, accountName != nil {
+            throw MacBridgeError.invalidArgument(name: "account", reason: "a group is already in one account; leave it out")
+        }
         // Asked for before access, so a bare call costs no permission prompt.
-        guard id != nil || query != nil || groupName != nil else {
+        guard id != nil || query != nil || groupName != nil || accountName != nil else {
             throw MacBridgeError.invalidArgument(
                 name: "query",
-                reason: "pass a name, company, email or phone number to look for, or a group or contact_id; "
+                reason: "pass a name, company, email or phone number to look for, or a group, account or contact_id; "
                     + "the whole address book isn't returned at once"
             )
         }
@@ -74,16 +78,25 @@ public actor ContactsService {
             group = found
         }
 
+        var account: String?
+        if let accountName {
+            let (container, name) = try Self.account(named: accountName, in: store)
+            // That account's own cards, so an id here is one card and not the merged contact.
+            request.unifyResults = false
+            request.predicate = CNContact.predicateForContactsInContainer(withIdentifier: container.identifier)
+            account = name
+        }
+
         // Matched here rather than with predicateForContacts(matchingName:), which
         // sees names only: "who do I know at Acme" and a phone number would find nobody.
         // Only the page asked for is mapped; the rest are just counted.
         var total = 0
-        var page: [Value] = []
+        var page: [(contact: CNContact, value: Value)] = []
         do {
             try store.enumerateContacts(with: request) { contact, _ in
                 if let query, !ContactMapping.matches(contact, query: query) { return }
                 if total >= offset, page.count < limit {
-                    page.append(includeDetails ? ContactMapping.details(contact) : ContactMapping.contact(contact))
+                    page.append((contact, includeDetails ? ContactMapping.details(contact) : ContactMapping.contact(contact)))
                 }
                 total += 1
             }
@@ -91,14 +104,45 @@ public actor ContactsService {
             throw Self.readFailed(error)
         }
 
+        let found = try Self.naming(accountsOf: page, only: account, in: store)
         var out: [String: Value] = [
-            "contacts": .array(page), "count": .int(page.count), "total_matched": .int(total),
+            "contacts": .array(found), "count": .int(found.count), "total_matched": .int(total),
         ]
+        if let account { out["account"] = .string(account) }
         if let query { out["query"] = .string(query) }
         if let group { out["group"] = .string(group.name) }
         if offset > 0 { out["offset"] = .int(offset) }
         if offset + page.count < total { out["truncated"] = .bool(true) }
         return .object(out)
+    }
+
+    /// Each result with the accounts it is kept in.
+    private static func naming(
+        accountsOf page: [(contact: CNContact, value: Value)], only account: String?, in store: CNContactStore
+    ) throws -> [Value] {
+        var cards: [(id: String, account: String)] = []
+        if account == nil, !page.isEmpty {
+            do {
+                for (container, name) in try accounts(in: store) {
+                    let request = CNContactFetchRequest(keysToFetch: [CNContactIdentifierKey as NSString])
+                    request.unifyResults = false
+                    request.predicate = CNContact.predicateForContactsInContainer(withIdentifier: container.identifier)
+                    try store.enumerateContacts(with: request) { card, _ in cards.append((card.identifier, name)) }
+                }
+            } catch {
+                throw readFailed(error)
+            }
+        }
+        return page.map { contact, value in
+            guard case .object(var out) = value else { return value }
+            let names = account.map { [$0] } ?? cards
+                .filter { $0.id == contact.identifier || contact.isUnifiedWithContact(withIdentifier: $0.id) }
+                .map(\.account)
+            // Two linked cards in one account name it once.
+            .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            if !names.isEmpty { out["accounts"] = .array(names.map { .string($0) }) }
+            return .object(out)
+        }
     }
 
     // MARK: - contacts_list_groups

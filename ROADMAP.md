@@ -238,8 +238,8 @@ Sources: [EventKit](https://developer.apple.com/documentation/eventkit),
 ## Contacts cleanup (proposed 2026-12-30)
 
 Tools to find duplicates and problem cards, then merge, delete and batch-fix them safely.
-Nothing is built yet. Only the read-only finders are to be built for now; anything that changes
-contacts waits on the guardrails in the plan. Plan, platform limits and open questions:
+The read-only finders shipped in 0.13.0; anything that changes contacts waits on the guardrails in
+the plan. Plan, platform limits and open questions:
 [docs/contacts-cleanup.md](docs/contacts-cleanup.md).
 
 ## To start thinking about

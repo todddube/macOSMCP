@@ -24,12 +24,12 @@ struct ToolInventoryTests {
 
     let tools = ToolRegistry.definitions()
 
-    @Test("The expected 32 tools are present: 13 calendar, 11 reminders, 8 contacts")
+    @Test("The expected 34 tools are present: 13 calendar, 11 reminders, 10 contacts")
     func inventorySize() {
-        #expect(tools.count == 32)
+        #expect(tools.count == 34)
         #expect(tools.filter { $0.name.hasPrefix("calendar_") }.count == 13)
         #expect(tools.filter { $0.name.hasPrefix("reminders_") }.count == 11)
-        #expect(tools.filter { $0.name.hasPrefix("contacts_") }.count == 8)
+        #expect(tools.filter { $0.name.hasPrefix("contacts_") }.count == 10)
     }
 
     @Test("Tool names are unique")
@@ -89,6 +89,15 @@ struct ToolInventoryTests {
         let writes = tools.filter { $0.name.hasPrefix("contacts_") && $0.annotations.readOnlyHint != true }.map(\.name)
         #expect(Set(writes) == ToolRegistry.alwaysConfirmedToolNames.union(["contacts_create_contact"]))
         #expect(!tools.contains { $0.name.hasPrefix("contacts_") && ($0.name.contains("delete") || $0.name.contains("merge")) })
+    }
+
+    @Test("A tool that deletes or merges contacts can't be added outside the removal gate")
+    func removalIsGated() {
+        for tool in tools where tool.name.hasPrefix("contacts_") {
+            let removes = tool.annotations.destructiveHint == true
+                || tool.name.contains("delete") || tool.name.contains("merge")
+            #expect(!removes || ToolRegistry.contactRemovalToolNames.contains(tool.name), "\(tool.name) must be gated")
+        }
     }
 
     @Test("Read-only tools are never also marked destructive")

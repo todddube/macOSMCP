@@ -35,6 +35,10 @@ public struct AccessPolicy: Equatable, Sendable {
     /// existing contact is asked about even when this is off.
     public var confirmDestructive: Bool
 
+    /// Whether contacts may be deleted or merged, over and above Read & write. Off
+    /// unless the user turns it on; no tool does either yet.
+    public var allowContactRemoval = false
+
     /// The defaults: everything allowed, deleting confirmed.
     public init(readOnly: Bool = false, confirmDestructive: Bool = true) {
         self.init(readOnlyDomains: readOnly ? Set(MacDomain.allCases) : [], confirmDestructive: confirmDestructive)
@@ -73,6 +77,11 @@ public struct AccessPolicy: Equatable, Sendable {
         if let domain = ToolRegistry.domain(of: tool), self[readOnly: domain], ToolRegistry.changesData(tool) {
             return .refuse(Self.readOnlyRefusal(tool, domain: domain))
         }
+        if ToolRegistry.contactRemovalToolNames.contains(tool) {
+            if self[readOnly: .contacts] { return .refuse(Self.readOnlyRefusal(tool, domain: .contacts)) }
+            // Always asked about once allowed, whatever Ask before deleting says.
+            return allowContactRemoval ? .confirm : .refuse(Self.removalRefusal(tool))
+        }
         if ToolRegistry.alwaysConfirmedToolNames.contains(tool)
             || (confirmDestructive && ToolRegistry.mayRemoveData(tool, arguments: arguments)) {
             return .confirm
@@ -89,6 +98,13 @@ public struct AccessPolicy: Equatable, Sendable {
         MacBridge has \(domain.displayName) set to Read only, so \(tool) was not run and nothing was \
         changed. Tell the user; they can switch \(domain.displayName) to Read & write in the MacBridge \
         menu-bar panel.
+        """
+    }
+
+    static func removalRefusal(_ tool: String) -> String {
+        """
+        MacBridge doesn't allow contacts to be deleted or merged, so \(tool) was not run and nothing \
+        was changed. Tell the user; don't try another way.
         """
     }
 
@@ -140,6 +156,7 @@ public struct AccessPolicy: Equatable, Sendable {
     private static let readOnlyKey = "accessPolicy.readOnly"
     private static func readOnlyKey(_ domain: MacDomain) -> String { readOnlyKey + "." + domain.rawValue }
     private static let confirmDestructiveKey = "accessPolicy.confirmDestructive"
+    private static let allowContactRemovalKey = "accessPolicy.allowContactRemoval"
 
     /// The app's own defaults domain, from either face of the binary.
     ///
@@ -157,12 +174,14 @@ public struct AccessPolicy: Equatable, Sendable {
     /// The stored policy, or the defaults where nothing is stored.
     public static func load(from defaults: UserDefaults = sharedDefaults) -> AccessPolicy {
         let all = defaults.bool(forKey: readOnlyKey)
-        return AccessPolicy(
+        var policy = AccessPolicy(
             readOnlyDomains: Set(MacDomain.allCases.filter {
                 defaults.object(forKey: readOnlyKey($0)) as? Bool ?? all
             }),
             confirmDestructive: defaults.object(forKey: confirmDestructiveKey) as? Bool ?? true
         )
+        policy.allowContactRemoval = defaults.bool(forKey: allowContactRemovalKey)
+        return policy
     }
 
     /// Store this policy.
@@ -173,5 +192,6 @@ public struct AccessPolicy: Equatable, Sendable {
         // Older builds read only this; any lock keeps them from writing at all.
         defaults.set(!readOnlyDomains.isEmpty, forKey: Self.readOnlyKey)
         defaults.set(confirmDestructive, forKey: Self.confirmDestructiveKey)
+        defaults.set(allowContactRemoval, forKey: Self.allowContactRemovalKey)
     }
 }

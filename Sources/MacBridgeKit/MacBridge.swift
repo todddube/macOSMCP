@@ -13,11 +13,11 @@ import Foundation
 public enum MacBridge {
     public static let serverName = "macbridge"
     /// Must match MARKETING_VERSION in project.yml; `VersionTests` fails if they drift.
-    public static let version = "0.12.0"
+    public static let version = "0.13.0"
 
     /// The day `version` was cut, as YYYY-MM-DD. Bump it with `version`; `VersionTests`
     /// checks it against the newest entry in the README's version history.
-    public static let releaseDate = "2026-12-26"
+    public static let releaseDate = "2026-12-31"
 
     /// The release date for people, in their locale: "November 20, 2026".
     /// Read and written in UTC, so no time zone moves it to another day. Falls back
@@ -48,7 +48,7 @@ public enum MacBridge {
     public static let instructions = """
         Read and manage the user's macOS Calendar and Reminders on this Mac, and look up \
         people in their Contacts, add new ones and change existing ones. Contacts can't be deleted \
-        or merged.
+        or merged. To tidy them, contacts_find_issues and contacts_find_duplicates only report.
 
         Start by listing: calendar_list_calendars or reminders_list_lists, so you refer to real \
         calendars and lists. Read with calendar_search_events and reminders_search_reminders — each \

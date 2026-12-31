@@ -21,7 +21,7 @@ when you click it. Requires macOS 14+. Free to use, modify and share under the
                                  ▼
                     MacBridge.app (menu bar)     ← the same binary, launched with no arguments
                     ├─ BridgeServer      one connection per client, kernel-verified identity
-                    ├─ ToolRegistry      32 tools, name → handler table
+                    ├─ ToolRegistry      34 tools, name → handler table
                     ├─ ActivityLog       what the menu bar shows
                     └─ MacBridgeKit      EventKit and Contacts live here; TCC is granted once, to the app
 ```
@@ -56,9 +56,9 @@ iCloud, Google, Exchange or other accounts set up in Calendar shows up too).
 
 ## Tools
 
-| | Calendar (13) | Reminders (11) | Contacts (8) |
+| | Calendar (13) | Reminders (11) | Contacts (10) |
 |---|---|---|---|
-| Read | `calendar_list_calendars`, `calendar_search_events`, `calendar_find_available_times`, `calendar_check_conflicts`, `calendar_summarize_time` | `reminders_list_lists`, `reminders_search_reminders` | `contacts_search_contacts`, `contacts_count`, `contacts_list_groups`, `contacts_list_birthdays` |
+| Read | `calendar_list_calendars`, `calendar_search_events`, `calendar_find_available_times`, `calendar_check_conflicts`, `calendar_summarize_time` | `reminders_list_lists`, `reminders_search_reminders` | `contacts_search_contacts`, `contacts_count`, `contacts_list_groups`, `contacts_list_birthdays`, `contacts_find_issues`, `contacts_find_duplicates` |
 | Write | `calendar_create_event`, `calendar_update_event`, `calendar_reschedule_event`, `calendar_open_event`, `calendar_create_calendar`, `calendar_update_calendar` | `reminders_create_reminder`, `reminders_update_reminder`, `reminders_bulk_update`, `reminders_complete_reminder`, `reminders_open_reminder`, `reminders_create_list`, `reminders_update_list` | `contacts_create_contact`, `contacts_update_contact`, `contacts_add_to_group`, `contacts_remove_from_group` |
 | Destructive | `calendar_cancel_event`, `calendar_delete_calendar` | `reminders_delete_reminder`, `reminders_delete_list` | none |
 
@@ -104,8 +104,13 @@ reminder moves its early alerts with it.
 
 `contacts_search_contacts` finds people by name, company, job title, email, phone number or group,
 `contacts_list_birthdays` says whose birthday is coming up, and `contacts_count` how many contacts
-there are, in all and per account. A search needs something to look for: the
-whole address book is never returned at once.
+there are, in all and per account. A search needs something to look for, such as a name, a list or
+an account: the whole address book is never returned in one reply.
+
+`contacts_find_issues` counts the cards that need tidying, such as no phone or email, odd capitals
+or a bad email address, and lists them a page at a time. `contacts_find_duplicates` suggests cards
+that look like one person, within an account or across two, leaves out ones Contacts has already linked unless asked,
+and says which card is fullest. Both only report, work while Contacts is Read only, and don't read notes.
 
 Dates accept `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM[:SS]`, full ISO-8601, or relative values: `today`,
 `tomorrow`, `now`, `+7d`, `-3d`, `+2w`, `+1mo`, `+2h`, `+30min`. Output is always one canonical form, so a client never has
@@ -207,7 +212,7 @@ MacBridge does nothing on its own — a client has to be told to run `macbridge 
 panel states where you are:
 
 ```
-  ● MacBridge                                32 tools
+  ● MacBridge                                34 tools
     Listening — 12 calls, 1 failed
 
   Activity                          65 calls in 15 min
@@ -425,6 +430,11 @@ Copyright © 2026 Todd Dube. Released under the [MIT License](LICENSE): free to 
 and distribute, with no warranty. Every source file carries the copyright notice in its header.
 
 ## Version history
+
+**0.13.0** · 2026-12-31 — Find contacts to tidy.
+Two read-only tools, 34 in all: `contacts_find_issues` and `contacts_find_duplicates`. Search can be
+limited to one account and says which accounts each result is in. Deleting and merging contacts are
+still not possible, and are now held behind their own switch, off, for when they are.
 
 **0.12.0** · 2026-12-26 — A Read only switch for each.
 Calendar, Reminders and Contacts are each set to Read only or Read & write on their own, in the

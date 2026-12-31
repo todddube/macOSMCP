@@ -51,6 +51,8 @@ enum ToolMetadata {
         "contacts_add_to_group": "Add to Contact List",
         "contacts_remove_from_group": "Remove from Contact List",
         "contacts_count": "Count Contacts",
+        "contacts_find_issues": "Find Contact Problems",
+        "contacts_find_duplicates": "Find Duplicate Contacts",
         "contacts_list_groups": "List Contact Groups",
         "contacts_list_birthdays": "List Birthdays",
     ]
@@ -184,8 +186,50 @@ enum ToolMetadata {
                 "query": Schema.string("The text filter, when one was given."),
                 "group": Schema.string("The group searched, when one was given."),
                 "truncated": Schema.boolean("True when more contacts matched than this result holds; page with offset."),
+                "account": Schema.string("The account filtered to, when one was given."),
             ],
             required: ["contacts", "count"]
+        ),
+        "contacts_find_issues": Schema.object(
+            properties: [
+                "accounts": Schema.array("Counts per account, when no issue was named.", items: Schema.object(
+                    properties: [
+                        "account": Schema.string("The account's name."),
+                        "cards": Schema.integer("Cards in that account."),
+                        "issues": Schema.object(properties: Dictionary(uniqueKeysWithValues: ContactAnalysis.Issue.allCases.map {
+                            ($0.rawValue, Schema.integer("Cards with this problem."))
+                        })),
+                    ],
+                    required: ["account", "cards", "issues"]
+                )),
+                "issue": Schema.string("The problem listed."),
+                "cards": Schema.array("Cards with that problem.", items: cardRow),
+                "count": Schema.integer("How many cards are in this result."),
+                "total_matched": Schema.integer("How many have the problem."),
+                "offset": Schema.integer("The offset applied, when not zero."),
+                "truncated": Schema.boolean("True when there are more; page with offset."),
+            ],
+            required: []
+        ),
+        "contacts_find_duplicates": Schema.object(
+            properties: [
+                "groups": Schema.array("Cards that go together.", items: Schema.object(
+                    properties: [
+                        "cards": Schema.array("The cards, fullest first.", items: cardRow),
+                        "reasons": Schema.stringList("same_name, shared_phone or shared_email."),
+                        "linked": Schema.boolean("True when Contacts already shows them as one."),
+                        "suggested_keep": Schema.string("Id of the card to keep, for unlinked duplicates."),
+                    ],
+                    required: ["cards", "reasons", "linked"]
+                )),
+                "count": Schema.integer("How many groups are in this result."),
+                "total_matched": Schema.integer("How many groups there are."),
+                "notes_compared": Schema.boolean("Always false: notes aren't read."),
+                "linked_groups_left_out": Schema.integer("Groups already linked, left out unless include_linked."),
+                "offset": Schema.integer("The offset applied, when not zero."),
+                "truncated": Schema.boolean("True when there are more; page with offset."),
+            ],
+            required: ["groups", "count", "total_matched"]
         ),
         "contacts_count": Schema.object(
             properties: [
@@ -255,6 +299,21 @@ enum ToolMetadata {
             required: ["reminders", "count"]
         ),
     ]
+
+    /// One account's card as the finders list it.
+    private static var cardRow: Value {
+        Schema.object(
+            properties: [
+                "id": Schema.string("The card's id."),
+                "account": Schema.string("The account it is in."),
+                "name": Schema.string("The person's name, or the company's."),
+                "organization": Schema.string("Where they work."),
+                "phones": Schema.stringList("Phone numbers."),
+                "emails": Schema.stringList("Email addresses."),
+            ],
+            required: ["id", "account", "name"]
+        )
+    }
 
     private static func labelledValues(_ description: String) -> Value {
         Schema.array(description, items: Schema.object(

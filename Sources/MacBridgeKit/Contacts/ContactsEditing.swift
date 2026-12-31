@@ -308,7 +308,7 @@ extension ContactsService {
         return found
     }
 
-    private static func account(named name: String, in store: CNContactStore) throws -> (CNContainer, String) {
+    static func account(named name: String, in store: CNContactStore) throws -> (CNContainer, String) {
         let all: [(CNContainer, String)]
         do { all = try accounts(in: store) } catch { throw readFailed(error) }
         guard let match = all.first(where: { $0.1.caseInsensitiveCompare(name) == .orderedSame }) else {

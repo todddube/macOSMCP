@@ -160,7 +160,7 @@ final class AppModel: ObservableObject {
         case .allow:
             return nil
         case .refuse(let message):
-            BridgeLog.info("\(tool) refused — read-only mode", category: .tools)
+            BridgeLog.info("\(tool) refused by the access settings", category: .tools)
             return message
         case .confirm:
             let deadline = arrived.addingTimeInterval(ConfirmationPrompt.budget)

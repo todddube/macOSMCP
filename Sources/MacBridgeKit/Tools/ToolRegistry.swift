@@ -63,6 +63,8 @@ public actor ToolRegistry {
             "contacts_update_contact":       { try await contacts.updateContact($0) },
             "contacts_add_to_group":         { try await contacts.setMembership($0, member: true) },
             "contacts_remove_from_group":    { try await contacts.setMembership($0, member: false) },
+            "contacts_find_issues":          { try await contacts.findIssues($0) },
+            "contacts_find_duplicates":      { try await contacts.findDuplicates($0) },
             "contacts_count":                { _ in try await contacts.countContacts() },
             "contacts_list_groups":          { _ in try await contacts.listGroups() },
             "contacts_list_birthdays":       { try await contacts.listBirthdays($0) },
@@ -100,6 +102,10 @@ public actor ToolRegistry {
     public nonisolated static let alwaysConfirmedToolNames: Set<String> = [
         "contacts_update_contact", "contacts_add_to_group", "contacts_remove_from_group",
     ]
+
+    /// Tools that delete or merge contacts, behind a switch of their own that is off.
+    /// Neither exists yet: the names are held so one can't be added without the gate.
+    public nonisolated static let contactRemovalToolNames: Set<String> = ["contacts_delete", "contacts_merge"]
 
     /// True when a tool only reads. Used to mark writes in the activity list, where
     /// a delete previously looked identical to a search.

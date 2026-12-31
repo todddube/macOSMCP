@@ -47,11 +47,11 @@ struct ToolMetadataTests {
         #expect(json["title"] as? String == "Cancel Event")
     }
 
-    @Test("Only the eleven read tools have output schemas, and they stay permissive")
+    @Test("Only the thirteen read tools have output schemas, and they stay permissive")
     func outputSchemaShape() throws {
         let withSchema = Set(tools.filter { $0.outputSchema != nil }.map(\.name))
         #expect(withSchema == Set(ToolMetadata.outputSchemas.keys))
-        #expect(withSchema.count == 11)
+        #expect(withSchema.count == 13)
         for tool in tools {
             guard let schema = tool.outputSchema?.objectValue else { continue }
             #expect(schema["type"]?.stringValue == "object", "'\(tool.name)'")

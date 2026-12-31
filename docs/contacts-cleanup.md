@@ -1,8 +1,7 @@
 # Contacts cleanup: plan
 
-Status on 2026-12-31: **proposed, nothing built.** This is the plan for tools that help tidy an
-address book, and what was learned while testing against a real one. Only phase 1, which reads,
-is to be built for now. Phases 2 and 3 wait until the guardrails below can be met.
+Status on 2026-12-31: **phase 1 is built (0.13.0).** Phases 2 and 3, which change contacts, are
+not to be built until the guardrails below are met.
 
 ## Why
 
@@ -24,11 +23,11 @@ and photo were checked for presence.
 - Non-Gregorian birthdays aren't read.
 - Untested for lack of data: previous family name, phonetic names, custom dates.
 
-## Proposed tools
+## Tools
 
 Build in this order, so nothing destructive exists before there is a way back.
 
-### 1. Find problems (read-only)
+### 1. Find problems (read-only, built)
 
 | Tool or change | What it does |
 |---|---|
@@ -50,8 +49,13 @@ Matching rules that worked in the trial audit:
 
 - Names are compared without case, accents or punctuation; phones by their last ten digits;
   emails without case.
-- A pair is the same person if the names are equal, or they share a phone or email **and** a
-  word of the name.
+- A pair is the same person if their full names are equal. A one-word name, or a company standing
+  in for a name, also needs a shared phone or email.
+- Otherwise they need a shared phone or email **and** all the words of the shorter name in the
+  longer. A one-word name must be the other's first name, so a surname can't pair up a household.
+- Groups Contacts already links are left out unless asked for, and a match on the name alone
+  suggests no card to keep.
+- Different suffixes (Jr. and Sr.) are different people.
 - A shared phone or email under different names is often family or coworkers. Report it, never
   merge it automatically.
 
@@ -83,6 +87,11 @@ and importing by hand in Contacts may be enough.
 A delete or merge syncs to iCloud or Google and to every device, and MacBridge has no undo. An
 approval prompt and a backup are not enough on their own. All of these are required before
 phase 2 or 3 is built.
+
+**In place so far:** the removal gate. `contacts_delete` and `contacts_merge` are reserved names,
+refused unless `accessPolicy.allowContactRemoval` is on (it is off, and has no switch in the app
+yet) and Contacts is Read & write, and then always confirmed. A test fails if a delete or merge
+tool is added under any other name. Everything else in this section is still to build.
 
 **Permission**
 
