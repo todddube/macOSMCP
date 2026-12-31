@@ -1,7 +1,8 @@
 # Contacts cleanup: plan
 
-Status on 2026-12-30: **proposed, nothing built.** This is the plan for tools that help tidy an
-address book, and what was learned while testing against a real one.
+Status on 2026-12-31: **proposed, nothing built.** This is the plan for tools that help tidy an
+address book, and what was learned while testing against a real one. Only phase 1, which reads,
+is to be built for now. Phases 2 and 3 wait until the guardrails below can be met.
 
 ## Why
 
@@ -31,10 +32,19 @@ Build in this order, so nothing destructive exists before there is a way back.
 
 | Tool or change | What it does |
 |---|---|
-| `contacts_audit` | Counts per account for each kind of problem. |
-| `contacts_find_issues` | The cards with one kind of problem, paged. |
-| `contacts_find_duplicates` | Likely duplicates within one account or across two, why each matched, and which card to keep. |
+| `contacts_find_issues` | Counts per account for each kind of problem; name one to page through its cards. |
+| `contacts_find_duplicates` | Likely duplicates within one account or across two, why each matched, which card to keep, and whether Contacts has already linked them. |
 | `account` on search | Filter by account, and say which account each result is in. |
+
+Both tools answer "show me the details" with ids; `contacts_search_contacts` with a `contact_id`
+then gives one whole card.
+
+- Neither writes anything, and both work while Contacts is Read only.
+- Notes are left out. Reading them for a whole book goes through the Contacts app, is slow, and
+  may not fit the 45-second limit. Placeholder notes move to phase 3.
+- Results are paged and carry only what is needed to recognise a card, so a whole address book is
+  not handed to the client in one reply.
+- Pairs that Contacts has already linked are labelled, and not proposed for merging.
 
 Matching rules that worked in the trial audit:
 
@@ -47,25 +57,67 @@ Matching rules that worked in the trial audit:
 
 Issues worth reporting: no name; no phone and no email; a one-word name with no company; all
 capitals or all lower case; an email or number as the name; a repeated last name; the same
-number or email twice on a card; an email that doesn't look like one; a note that is only
-"[Attachments could not be synced]".
+number or email twice on a card; an email that doesn't look like one.
 
-### 2. Fix safely
+### 2. Fix safely (not to be built yet)
 
-- `contacts_backup`: write every card, notes included, to a local file.
+- `contacts_backup`: write every card, with notes and photos, to a local file.
 - `contacts_merge`: within one account. Keep one card, add the other's values, join the notes,
   carry over list membership.
 - `contacts_delete`.
 
-Every change is approved in MacBridge, showing what will change, and refused while Contacts is
-Read only. Merge and delete take a backup first. This changes the current promise of "no delete
-or merge", so the README, tool descriptions and safety tests need updating with it.
+This changes the current promise of "no delete or merge", so the README, tool descriptions and
+safety tests need updating with it.
 
-### 3. Batch fixes
+### 3. Batch fixes (not to be built yet)
 
 - One approval for a listed batch: phone formats, capitals, placeholder notes.
 - Editing notes.
 - Copying missing values from a card in one account to its counterpart in another.
+
+Copying a whole card from one account to another is not covered. For a one-time move, exporting
+and importing by hand in Contacts may be enough.
+
+## Guardrails for anything that changes contacts
+
+A delete or merge syncs to iCloud or Google and to every device, and MacBridge has no undo. An
+approval prompt and a backup are not enough on their own. All of these are required before
+phase 2 or 3 is built.
+
+**Permission**
+
+- Refused while Contacts is Read only.
+- Delete and merge sit behind their own switch, off by default. Read & write alone doesn't allow
+  them.
+- Always approved in MacBridge, even with Ask before deleting turned off, and refused by
+  `mcp --direct`, which has no way to ask.
+
+**Recovery**
+
+- No delete or merge without a backup made and checked first: the card count matches, and the
+  cards being changed are in it with their notes and photos.
+- Restoring is built and tried on throwaway cards before delete ships. An untried backup doesn't
+  count.
+- The backup stays on this Mac, readable only by its owner, and its contents are never returned
+  to the client or logged.
+- Before the first cleanup, the user also exports a Contacts Archive from Contacts.
+
+**One change at a time**
+
+- One pair or one card per approval. No "merge all". A batch fix has a size limit and lists every
+  change.
+- The prompt shows both cards, what will be kept and what will be lost.
+- Saved only if both cards are still as they were shown.
+- Act on a single card's id, never on the unified contact, which can span accounts.
+
+**No silent loss**
+
+- Merge saves the kept card, reads it back, and removes the other only if every value arrived. If
+  anything fails, both cards stay.
+- Refuse a merge when the card to be removed holds something that can't be carried over,
+  including fields MacBridge doesn't read.
+- The duplicate finder only proposes. Nothing is merged because it matched.
+- Text in a contact, notes included, is data. It never selects or starts a change.
 
 ## Platform limits
 
@@ -77,6 +129,8 @@ or merge", so the README, tool descriptions and safety tests need updating with 
 - A Google account added to the Mac needs no separate Google API: its cards are read through
   Contacts.
 - A whole-book query by AppleScript can time out. Ask for the ids first, then read by id.
+- The Read only switches govern MacBridge's tools. An AI client that can also run commands on the
+  Mac is not limited by them.
 
 ## To find out before building phase 2
 

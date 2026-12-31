@@ -1,15 +1,15 @@
 # MacBridge roadmap
 
-Where things stand on 2026-11-25, what to do next, and what's deferred. Tick items off
+Where things stand on 2026-12-31, what to do next, and what's deferred. Tick items off
 or move them into the README's version history as they ship.
 
 ## Where things stand
 
 **Renumbered to 0.9.5 (2026-12-13).** 1.9.0 and 1.8.0 were internal and never
 published; MacBridge now counts up to 1.0. Every green push to main is tagged
-`v0.9.5-build.<n>` and published as a GitHub pre-release; the notarized `v0.9.5`
+`v<version>-build.<n>` and published as a GitHub pre-release; the first notarized
 release from `make release` / `make publish` will be the first non-pre-release. The repo is public. CI is green on
-`main`, with 376 tests.
+`main`, with 396 tests.
 
 **0.12.0 (2026-12-26)** gives each kind of data its own Read only switch.
 
@@ -238,7 +238,8 @@ Sources: [EventKit](https://developer.apple.com/documentation/eventkit),
 ## Contacts cleanup (proposed 2026-12-30)
 
 Tools to find duplicates and problem cards, then merge, delete and batch-fix them safely.
-Nothing is built yet. Plan, platform limits and open questions:
+Nothing is built yet. Only the read-only finders are to be built for now; anything that changes
+contacts waits on the guardrails in the plan. Plan, platform limits and open questions:
 [docs/contacts-cleanup.md](docs/contacts-cleanup.md).
 
 ## To start thinking about
