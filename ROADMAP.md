@@ -1,6 +1,6 @@
 # MacBridge roadmap
 
-Where things stand on 2026-12-31, what to do next, and what's deferred. Tick items off
+Where things stand on 2027-01-01, what to do next, and what's deferred. Tick items off
 or move them into the README's version history as they ship.
 
 ## Where things stand
@@ -9,7 +9,10 @@ or move them into the README's version history as they ship.
 published; MacBridge now counts up to 1.0. Every green push to main is tagged
 `v<version>-build.<n>` and published as a GitHub pre-release; the first notarized
 release from `make release` / `make publish` will be the first non-pre-release. The repo is public. CI is green on
-`main`, with 396 tests.
+`main`, with 411 tests.
+
+**0.13.0 (2026-12-31)** finds contacts with problems and likely duplicates, read-only, and holds
+any future delete or merge behind its own switch.
 
 **0.12.0 (2026-12-26)** gives each kind of data its own Read only switch.
 
@@ -36,7 +39,7 @@ notes:
 | 2026-11-21 | Menu-bar animation CPU cut about 10× (one call: ~44% for 11 s → ~1 s); accept loop hardened |
 | 2026-11-21 | Writes **richer repeats** (weekdays, "2nd Tuesday", last weekday, days of the month), **several alerts** and **per-event time zones** |
 
-Done since (2026-12-13, unreleased; in the README's "Unreleased" notes):
+Done since (2026-12-13; in the README's 0.9.5 notes):
 
 | Date | Change |
 |---|---|
@@ -67,6 +70,24 @@ Done since (2026-12-13, unreleased; in the README's "Unreleased" notes):
        solid span, current Mac mini).
 8. [ ] **Announce.** Reddit post once the release is live.
 
+## Future functionality
+
+The README's "Coming next", with where each is described.
+
+| Addition | State |
+|---|---|
+| First signed, notarized release | Ready to run; see "Next up" #5 |
+| Contacts backup, merge and delete (phase 2) | Blocked on the guardrails in [the plan](docs/contacts-cleanup.md) |
+| Contacts batch fixes, notes, copying between accounts (phase 3) | After phase 2 |
+| Edit middle name, prefix, suffix and web pages on a contact | Not started |
+| Switch in Settings for allowing contact removal | With phase 2 |
+| One-click Connect for Cursor, Windsurf and VS Code | Backlog #4 |
+| Location reminders | Backlog #5 |
+| Batch event changes, batch create and delete | Backlog #6 |
+| Undo for destructive tools | Backlog #7 |
+| Change notifications | Backlog #8, waits on the SDK |
+| Per-client consent | Not started |
+
 ## Check by hand before publishing
 
 The automated tests and builds pass, but none of these has been seen on screen yet.
@@ -89,7 +110,7 @@ The automated tests and builds pass, but none of these has been seen on screen y
 - [ ] **App icon.** Looks right in Finder › Applications, the Dock (while Settings is
       open) and About, in light, dark, tinted and clear appearances.
 - [ ] **About and version.** About shows the final version, build and date;
-      `macbridge --version` prints `macbridge 0.9.5, build <n>, <build time>, <commit>`.
+      `macbridge --version` prints `macbridge <version>, build <n>, <build time>, <commit>`.
 
 ### Delete confirmation
 
@@ -205,7 +226,7 @@ Done: prompts, resources, richer repeats and alerts (see "Where things stand").
 | 7 | **Undo for destructive tools** (snapshot before delete) | Medium | A safety net only che-ical-mcp offers. EventKit can't restore an id, so undo recreates the item with a new id. |
 | 8 | **Change notifications** from `EKEventStoreChanged` | Medium | Lets clients refresh resources. Coarse signal (no diff). Better done after the 2026-07-28 spec move, which replaces subscriptions. |
 
-Suggested 1.10 scope: #1, #2, #3 (all low effort) plus #4. #1–#3 done 2026-12-13; #4 is next.
+#1–#3 done 2026-12-13; #4 is next.
 
 ### Found in the 2026-12-13 audit
 
@@ -218,7 +239,7 @@ Suggested 1.10 scope: #1, #2, #3 (all low effort) plus #4. #1–#3 done 2026-12-
 | A5 | ✅ **Calendar and list colours** | Low | `EKCalendar.cgColor`; read in listings, settable on `reminders_create_list`. |
 | A6 | ✅ **Created and modified dates** on events and reminders | Low | Answers "what changed this week". |
 | A7 | ✅ **Single-reminder lookup** reads only that reminder, with full alarm details | Low | The `reminder_id` path fetches the whole store; alarms show only as a count. |
-| A8 | **Per-domain Read-only** (e.g. Reminders writable, Calendar read-only) | Medium | `AccessPolicy` is all-or-nothing today. |
+| A8 | ✅ **Per-domain Read-only** (e.g. Reminders writable, Calendar read-only) | Medium | Shipped in 0.12.0. |
 
 ### Not possible through EventKit
 
@@ -235,7 +256,7 @@ Sources: [EventKit](https://developer.apple.com/documentation/eventkit),
 [MCP 2026-07-28 changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog),
 [swift-sdk PR #314](https://github.com/modelcontextprotocol/swift-sdk/pull/314).
 
-## Contacts cleanup (proposed 2026-12-30)
+## Contacts cleanup (proposed 2026-12-30, phase 1 shipped)
 
 Tools to find duplicates and problem cards, then merge, delete and batch-fix them safely.
 The read-only finders shipped in 0.13.0; anything that changes contacts waits on the guardrails in
@@ -265,8 +286,6 @@ Decisions that shape the next few releases, though none is urgent this week.
 - **Release routine.** Nothing has been published so far. Decide how often to cut
   releases (for example, whenever a backlog item ships), so the README's version
   history matches what people can download.
-- **Move the checkout out of iCloud.** It keeps causing the duplicate-file problem
-  (see Housekeeping); moving the folder fixes it for good.
 
 ## Deferred work
 
@@ -299,11 +318,8 @@ load CPU is EventKit's own query work; nothing real uses 90 calls a second.
 
 ## Housekeeping
 
-- **iCloud duplicates.** The repo lives in iCloud-synced `~/Documents`, and iCloud
-  keeps adding "Name 2.swift" copies that break `swift build` with duplicate
-  declarations. It happened twice during the 1.9.0 work, with 20 files in total (none
-  present on 2026-11-25). Moving the checkout to a folder iCloud doesn't sync (e.g.
-  `~/Developer`) stops it. Until then, list them with:
+- **iCloud duplicates.** A checkout in a folder iCloud syncs collects "Name 2.swift" copies that
+  break `swift build`. Keep it outside one; to check for strays:
 
   ```sh
   find . -path ./.build -prune -o -name '* [0-9].*' -print
@@ -313,4 +329,6 @@ load CPU is EventKit's own query work; nothing real uses 90 calls a second.
 
 - **Dependabot alerts.** The 40 alerts from the deleted Python lockfiles (`uv.lock`,
   `archive_python/uv.lock`) were dismissed as "not used" on 2026-11-25. New ones would
-  be real: the Swift packages are the only dependencies now.
+  be real: the Swift packages are the only dependencies now. As of 2027-01-01 GitHub shows 4 open
+  alerts (docutils) naming those same deleted files, which are no longer in the repo; they can be
+  dismissed too.

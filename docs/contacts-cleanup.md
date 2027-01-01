@@ -10,7 +10,7 @@ two cards that Contacts has not linked, so they show up twice. Within one accoun
 are smaller: cards with no phone or email, odd capitals, a repeated last name, bad email
 addresses, placeholder notes and phone numbers written many different ways.
 
-## What works today (0.12.0)
+## What reads correctly today
 
 Reading a whole card was checked against the Contacts app on a random sample of iCloud cards.
 Every value compared matched: names, phones, emails, addresses, company, job title, department,

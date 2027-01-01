@@ -6,7 +6,7 @@
 ![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey.svg)
 ![Swift](https://img.shields.io/badge/Swift-6-orange.svg)
 
-**v0.12.0** (2026-12-25) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
+**v0.13.0** (2026-12-31) — a free, open-source macOS **menu-bar app and MCP server** that gives Claude Code and Claude Desktop read
 and write access to your **Calendar**, **Reminders** and **Contacts**, entirely on your Mac.
 
 Swift package + Xcode app. No Python, no Node, and no network use except **Check for Updates…**,
@@ -53,6 +53,20 @@ iCloud, Google, Exchange or other accounts set up in Calendar shows up too).
 - Signed with a Developer ID and notarized by Apple. MIT-licensed; every line is here to read.
 
 <br clear="right">
+
+## Features
+
+- **Calendar:** search, create, move and cancel events, including repeating ones; find free time,
+  check conflicts, add up busy hours, and create, recolour or delete calendars.
+- **Reminders:** search by date, list, priority or text; create, complete and change them, up to 100
+  at once; repeats, several alerts, start dates and lists.
+- **Contacts** (optional): look people up and read the whole card, birthdays and lists; add and edit
+  contacts with your approval; find problem cards and likely duplicates.
+- **In your menu bar:** what each client is doing, one-click client setup, and a Read only switch
+  each for Calendar, Reminders and Contacts.
+- **For clients:** three ready-made prompts and four read-only resources.
+
+What's planned is under [Coming next](#coming-next).
 
 ## Tools
 
@@ -179,7 +193,11 @@ Listing resources reads nothing, so connecting a client never asks for Reminders
 
 ## Install
 
-You don't need to build anything. Requires **macOS 14 or later**.
+Requires **macOS 14 or later**.
+
+> **No signed download is published yet.** Until the first release, [build from
+> source](#build-from-source), then carry on from step 3. The pre-releases on GitHub are unsigned
+> test builds.
 
 1. **Download** `MacBridge-<version>.dmg` from the
    [latest release](https://github.com/todddube/macOSMCP/releases/latest).
@@ -381,21 +399,34 @@ to run `doctor --request` once.
 `doctor` run from Terminal reports **Terminal's** permissions, not the app's: macOS attributes a
 command-line tool's access to the app that launched it. The menu-bar panel shows what the app holds.
 
+## Coming next
+
+Planned, in no promised order:
+
+- **A first signed, notarized release**, so installing needs no build.
+- **Contacts cleanup.** Finding problems and duplicates works today. A backup, then merging and
+  deleting one approved change at a time, and later batch fixes, come only once the safeguards in
+  the [plan](docs/contacts-cleanup.md) are built.
+- **Fuller contact editing:** middle names, prefixes, suffixes and web pages.
+- **Connect for Cursor, Windsurf and VS Code.** One-click setup covers Claude Code and Claude
+  Desktop today; other clients take the command from **Manual setup**
+  ([#2](https://github.com/todddube/macOSMCP/issues/2)).
+- **Location reminders** ("remind me when I get home").
+- **Undo for deletes**, and batch changes to events.
+- **Per-client consent**: allowing or blocking one client, or limiting clients to some calendars
+  and lists.
+
 ## Not yet done
 
-- **Per-client consent.** Read-only and Ask before deleting apply to every client alike. Allowing or
-  blocking one client, or limiting clients to some calendars and lists, isn't built yet.
+- **Deleting or merging contacts**, and writing notes. Do these in Contacts.
+- **Saving a card that has, or has had, a note.** macOS refuses it.
 - **Automatic updates.** **Check for Updates…** (right-click menu, or About) says whether a newer
   release is out and opens its page; installing it is still a download. MacBridge never checks on
   its own.
-- **Connect for Cursor, Windsurf and VS Code.** One-click setup covers Claude Code and Claude
-  Desktop; other clients take the command from **Manual setup**
-  ([#2](https://github.com/todddube/macOSMCP/issues/2)).
 - **Inviting people.** Attendees can be read but not added: EventKit has no way to send
   invitations.
 
-Planned additions, things left to check by hand, and what EventKit can't do are tracked in
-[ROADMAP.md](ROADMAP.md).
+Things left to check by hand and what EventKit can't do are tracked in [ROADMAP.md](ROADMAP.md).
 
 ## Feedback
 
